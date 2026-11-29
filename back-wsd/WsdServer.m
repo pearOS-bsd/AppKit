@@ -4,11 +4,19 @@
 #include <AppKit/NSEvent.h>
 #include <AppKit/NSCursor.h>
 #include <AppKit/NSWindow.h>
+#include <AppKit/NSMenu.h>
+#include <AppKit/NSMenuView.h>
+#include <math.h>
+#include <string.h>
 #include <Foundation/NSDebug.h>
 #include <Foundation/NSRunLoop.h>
 #include <Foundation/NSValue.h>
 #include <GNUstepGUI/GSDisplayServer.h>
 #include <AppKit/NSWindow.h>
+#include <AppKit/NSMenu.h>
+#include <AppKit/NSMenuView.h>
+#include <math.h>
+#include <string.h>
 #include <signal.h>
 #import <GNUstepGUI/GSTheme.h>
 #import "WindowServer/WsdMacTheme.h"
@@ -213,6 +221,26 @@ static int wsdShapeForStyle(int style)
 	return YES;
 }
 
+/* The menu bar as macOS 26 has it: the application does not put a bar on the screen.  It draws the titles into a window of its own that stays off the screen and hands it to
+ * the window server with SetMenuBars (the transaction of SLSTransactionSetMenuBars, operation 96), with where each title ends; the window server shows the bar of the active
+ * application in its window "Menubar" (docs/development/MENUBAR.md, research/menubar-wire).  Here the window of the main menu is that image, for all four images (light and dark
+ * ink are chosen by the drawing itself: WsdBarTextColor); the window server sends the clicks on the bar to this window.  WSD_OWN_MENUBAR=1: the old way, a bar window at level 20. */
+static BOOL WsdIsBarWindow(int win) { NSWindow *mw = [[NSApp mainMenu] window]; return mw && [mw windowNumber] == win && !(getenv("WSD_OWN_MENUBAR") && *getenv("WSD_OWN_MENUBAR")); }
+- (void) wsdHandBarOver: (struct wsd_window *)w
+{
+	NSMenuView *mv = (NSMenuView *)[[NSApp mainMenu] menuRepresentation]; if (![mv isKindOfClass: [NSMenuView class]]) return;
+	int32_t brk[64]; int n = 0; NSInteger cnt = [[NSApp mainMenu] numberOfItems];
+	for (NSInteger i = 0; i < cnt && n < 64; i++) { NSRect r = [mv rectOfItemAtIndex: i]; if (r.size.width > 0) brk[n++] = (int32_t)ceil(NSMaxX(r)); }
+	if (!n) return;
+	static int32_t last[64]; static int lastn = -1; static uint32_t lastwid;
+	if (n == lastn && lastwid == w->win.id && !memcmp(last, brk, sizeof(int32_t) * (size_t)n)) return;      /* the window server keeps the bar: send it again only when it changed */
+	uint32_t wid[4] = { w->win.id, w->win.id, w->win.id, w->win.id }; uint8_t tx[1024];
+	size_t k = ws_tx_menu_bars(tx, sizeof tx, wid, 2, 0, (uint32_t)(screenW > brk[n - 1] ? screenW - brk[n - 1] : 0), (uint32_t)brk[0], brk, n);
+	tx[k++] = 0xff;                                                                                          /* end of the stream */
+	int rc = k ? ws_transaction_commit(conn, tx, k, 0) : -1;
+	WLOG(@"menu bar handed over: window %u, %d titles, rc %d", w->win.id, n, rc);
+	if (rc == 0) { memcpy(last, brk, sizeof(int32_t) * (size_t)n); lastn = n; lastwid = w->win.id; }
+}
 - (void) commitWindow: (struct wsd_window *)w rect: (NSRect)rect
 {
 	if (!w->has_buffer) return;
@@ -220,6 +248,7 @@ static int wsdShapeForStyle(int style)
 	(void)rect;
 	int frc = ws_surface_flush(conn, &w->win, w->sid, NULL);
 	WLOG(@"commit %d -> %d", w->number, frc);
+	if (WsdIsBarWindow(w->number)) [self wsdHandBarOver: w];
 }
 
 - (void) termwindow: (int)win
@@ -252,6 +281,11 @@ static int wsdShapeForStyle(int style)
 	if (!w) return;
 	WLOG(@"orderwindow %d op %d", win, op);
 	int mode = op == NSWindowOut ? WS_OUT : (op == NSWindowBelow ? WS_BELOW : WS_ABOVE);
+	if (mode != WS_OUT && WsdIsBarWindow(win)) {                                 /* the bar is not put on the screen: the window server shows it */
+		if (w->has_buffer) ws_surface_flush(conn, &w->win, w->sid, NULL);
+		[self wsdHandBarOver: w];
+		return;
+	}
 	int orc = ws_win_order(conn, &w->win, mode, (ws_wid)otherWin);
 	WLOG(@"ws_win_order -> %d", orc);
 	if (mode != WS_OUT && w->has_buffer) ws_surface_flush(conn, &w->win, w->sid, NULL);
