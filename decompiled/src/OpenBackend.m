@@ -125,6 +125,20 @@ void OpenWindowDisplay(NSWindow *w)
 }
 
 NSWindow *OpenKeyWindow(void) { return sKeyWindow; }
+CGFloat OpenScreenWidth(void) { OpenConn(); return sScreenW > 0 ? sScreenW : 1280; }
+CGFloat OpenScreenHeight(void) { OpenConn(); return sScreenH > 0 ? sScreenH : 800; }
+void OpenWindowEnsure(NSWindow *w) { (void)OpenWinOf(w, YES); }
+/* SetMenuBars (the transaction of SLSTransactionSetMenuBars, ws_tx_menu_bars): the window is the image of the bar for all four images; brk: where each cell ends */
+int OpenMenuBarHandOver(NSWindow *w, const int32_t *brk, int n)
+{
+    OpenWin *o = OpenWinOf(w, YES); if (!o || n <= 0) return -1;
+    uint32_t wid[4] = { o->win.id, o->win.id, o->win.id, o->win.id }; uint8_t tx[1024];
+    size_t k = ws_tx_menu_bars(tx, sizeof tx - 1, wid, 2, 0, (uint32_t)(sScreenW > brk[n - 1] ? sScreenW - brk[n - 1] : 0), (uint32_t)brk[0], brk, n);
+    if (!k) return -1;
+    tx[k++] = 0xff;
+    int rc = ws_transaction_commit(sConn, tx, k, 0); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: menu bar handed over (window %u, %d cells): rc %d\n", o->win.id, n, rc);
+    return rc;
+}
 void OpenWindowOrderFront(NSWindow *w)
 {
     OpenWin *o = OpenWinOf(w, YES);
@@ -132,7 +146,7 @@ void OpenWindowOrderFront(NSWindow *w)
     OpenWindowDisplay(w);
     ws_win_order(sConn, &o->win, WS_ABOVE, 0);
     o->shown = YES;
-    ws_win_set_key(sConn, &o->win); sKeyWindow = w; OpenMenuPublish(YES);
+    ws_win_set_key(sConn, &o->win); sKeyWindow = w; OpenMenuBarUpdate();
 }
 
 void OpenWindowOrderOut(NSWindow *w)
@@ -196,7 +210,7 @@ static void OpenDispatch(const ws_event *e)
         else if (ty == NSEventTypeLeftMouseDragged) [v mouseDragged:ev];
         else [v mouseMoved:ev];
         break; }
-    case WS_EV_FOCUS_IN: { OpenWin *fo = OpenWinOf(w, NO); if (fo && fo->tb) { sKeyWindow = w; OpenMenuPublish(YES); } break; }
+    case WS_EV_FOCUS_IN: { OpenWin *fo = OpenWinOf(w, NO); if (fo && fo->tb) { sKeyWindow = w; OpenMenuBarUpdate(); } break; }
     case WS_EV_FOCUS_OUT: { if ([cv respondsToSelector:@selector(_openFocusOut)]) [cv performSelector:@selector(_openFocusOut)]; break; }
     case WS_EV_SCROLL: {
         NSView *v = [cv hitTest:p];

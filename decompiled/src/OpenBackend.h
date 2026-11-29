@@ -9,5 +9,9 @@ void OpenWindowOrderOut(NSWindow *w);
 void OpenWindowDisplay(NSWindow *w);			/* draws the view tree into the buffer of the window and sends it to wsd */
 void OpenRunLoop(void);				/* the event loop of NSApplication run */
 NSWindow *OpenKeyWindow(void);
-void OpenMenuBarShow(void);			/* the main menu of the application as a bar at the top of the screen */
-void OpenMenuPublish(BOOL full);			/* the menus (or only the activation) of this program to the menu bar of the system */
+void OpenMenuBarShow(void);			/* the bar of the application: drawn into a window that stays off the screen and handed to the window server (SetMenuBars) */
+void OpenMenuBarUpdate(void);			/* draws the bar again and hands it over when its titles moved */
+int OpenMenuBarHandOver(NSWindow *w, const int32_t *brk, int n);	/* SetMenuBars with the window as the image; 0 when the window server took it */
+void OpenWindowEnsure(NSWindow *w);			/* the window server window of an NSWindow, made if needed (not ordered in) */
+CGFloat OpenScreenWidth(void);
+CGFloat OpenScreenHeight(void);

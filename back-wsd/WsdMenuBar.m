@@ -1,4 +1,5 @@
-/* The menu bar of the Mac, drawn by every program: the logo item (the Apple menu, with the pear of pearOS in place of the apple) first, the titles on a pitch of title + 22 pt, a translucent
+/* The titles of the menu bar, drawn into the window of the main menu, which the window server shows in its "Menubar" (WsdServer.m wsdHandBarOver, as AppKit of macOS 26 hands
+ * its bar over with SetMenuBars; the window itself never goes on the screen): the logo item (the Apple menu, with the pear of pearOS in place of the apple) first, the titles on a pitch of title + 22 pt, a translucent
  * pill behind the open menu, no background of its own (the wallpaper shows through), text that is light over a dark wallpaper and dark over a light one. Measured on the Mac (3440 x 1440):
  * the bar is 30 pt, the first item starts at x = 10 and is 34 wide with the logo 16 high centred in it, titles have 11 pt on each side and 13 pt text (the name of the application in bold),
  * the pill is the item's width, 24 high, from y = 3, corner radius 6, white 13 % in the dark. The system menu: rows 24 pt, separators 11, 5 above the first row, 312 wide. */

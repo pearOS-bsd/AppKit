@@ -224,8 +224,8 @@ static int wsdShapeForStyle(int style)
 /* The menu bar as macOS 26 has it: the application does not put a bar on the screen.  It draws the titles into a window of its own that stays off the screen and hands it to
  * the window server with SetMenuBars (the transaction of SLSTransactionSetMenuBars, operation 96), with where each title ends; the window server shows the bar of the active
  * application in its window "Menubar" (docs/development/MENUBAR.md, research/menubar-wire).  Here the window of the main menu is that image, for all four images (light and dark
- * ink are chosen by the drawing itself: WsdBarTextColor); the window server sends the clicks on the bar to this window.  WSD_OWN_MENUBAR=1: the old way, a bar window at level 20. */
-static BOOL WsdIsBarWindow(int win) { NSWindow *mw = [[NSApp mainMenu] window]; return mw && [mw windowNumber] == win && !(getenv("WSD_OWN_MENUBAR") && *getenv("WSD_OWN_MENUBAR")); }
+ * ink are chosen by the drawing itself: WsdBarTextColor); the window server sends the clicks on the bar to this window. */
+static BOOL WsdIsBarWindow(int win) { NSWindow *mw = [[NSApp mainMenu] window]; return mw && [mw windowNumber] == win; }
 - (void) wsdHandBarOver: (struct wsd_window *)w
 {
 	NSMenuView *mv = (NSMenuView *)[[NSApp mainMenu] menuRepresentation]; if (![mv isKindOfClass: [NSMenuView class]]) return;

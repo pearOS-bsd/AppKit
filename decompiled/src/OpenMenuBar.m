@@ -13,6 +13,7 @@
 #import "NSMenuItem.h"
 #import "NSFont.h"
 #import "OpenBackend.h"
+#include <string.h>
 
 @interface NSWindow (OpenFrame3) - (CGRect)_openFrame; @end
 @interface NSApplication (OpenModalDecl) - (NSInteger)runModalForWindow:(NSWindow *)w; - (void)stopModalWithCode:(NSInteger)c; @end
@@ -90,120 +91,64 @@ NSMenuItem *PopupMenu(NSMenu *m, CGFloat x, CGFloat y)
     return it;
 }
 
-/* ---- the bar ---- */
-static NSMenu *sMenu; static NSMutableArray *sRects; static NSWindow *sBarWin;
+/* ---- the bar: handed to the window server, as AppKit of macOS 26 does ----
+ * The application does not put a bar on the screen.  It draws the titles into a window of its own that stays off the screen and hands it to the window server with SetMenuBars
+ * (operation 96 of SLSTransactionSetMenuBars: OpenMenuBarHandOver), with where each title ends; the window server shows the bar of the active application in its window
+ * "Menubar", puts the pear of pearOS in the logo cell (it takes the ink of whatever is drawn there) and sends the clicks on the bar to this window (docs/development/MENUBAR.md).
+ * The cells as AppKit lays them out (measured on the Mac: research/menubar-wire): the logo cell from 10 to 44, then each title with 11 pt on both sides, the application's name bold. */
+static NSMenu *sMenu; static NSMutableArray *sRects; static NSWindow *sBarWin; static NSInteger sHot = -1;
+static NSString *TopTitle(NSMenuItem *it) { NSString *t = [it title]; if (![t length] && [it submenu]) t = [[it submenu] title]; return t ?: @""; }
 @interface OpenBarView : NSView @end
 @implementation OpenBarView
 - (void)drawRect:(CGRect)dirty
 {
     CGContextRef cg = [[NSGraphicsContext currentContext] CGContext]; if (!cg) return;
     CGRect b = [self bounds];
-    CGContextSetRGBFillColor(cg, 30 / 255.0, 30 / 255.0, 32 / 255.0, 0.96); CGContextFillRect(cg, b);
-    CGContextSetRGBFillColor(cg, 1, 1, 1, 0.1); CGContextFillRect(cg, CGRectMake(0, 0, b.size.width, 1));
-    sRects = [NSMutableArray new]; CGFloat x = 14; NSInteger i = 0;
+    sRects = [NSMutableArray new];
+    [sRects addObject:[NSValue valueWithRange:NSMakeRange(10, 34)]];
+    CGContextSetRGBFillColor(cg, 1, 1, 1, 1); CGContextFillEllipseInRect(cg, CGRectMake(21, 9, 11, 12));		/* the logo's place: the window server draws the pear there, in this ink */
+    CGFloat x = 44; NSInteger i = 0;
     for (NSMenuItem *it in [sMenu itemArray]) {
-        NSString *t = [it title]; if (![t length] && [it submenu]) t = [[it submenu] title];
-        BOOL bold = i == 0; CGFloat w = TxtW(t ?: @"", bold);
-        [sRects addObject:[NSValue valueWithRange:NSMakeRange((NSUInteger)x - 8, (NSUInteger)w + 16)]];
-        Txt(cg, t ?: @"", x, b.size.height / 2, bold, 0.92); x += w + 24; i++;
+        NSString *t = TopTitle(it); BOOL bold = i == 0; CGFloat w = ceil(TxtW(t, bold)) + 22;
+        if (i + 1 == sHot) { CGPathRef hp = CGPathCreateWithRoundedRect(CGRectMake(x - 5, b.size.height - 27, w + 10, 24), 12, 12, NULL); CGContextSetRGBFillColor(cg, 1, 1, 1, 0.13); CGContextAddPath(cg, hp); CGContextFillPath(cg); CGPathRelease(hp); }
+        [sRects addObject:[NSValue valueWithRange:NSMakeRange((NSUInteger)x, (NSUInteger)w)]];
+        Txt(cg, t, x + 11, b.size.height / 2, bold, 1.0); x += w; i++;
     }
 }
 - (void)mouseDown:(NSEvent *)e
 {
     CGFloat px = [e locationInWindow].x; NSInteger i = 0;
     for (NSValue *v in sRects) { NSRange r = [v rangeValue]; if (px >= r.location && px < r.location + r.length) break; i++; }
-    if (i >= (NSInteger)[sRects count]) return;
-    NSMenuItem *top = [sMenu itemArray][i]; if (![top submenu]) return;
+    if (i == 0 || i >= (NSInteger)[sRects count]) return;		/* the logo cell: the system menu is the window server's (not here yet) */
+    NSMenuItem *top = [sMenu itemArray][i - 1]; if (![top submenu]) return;
     NSRange r = [sRects[i] rangeValue];
-    NSMenuItem *chosen = PopupMenu([top submenu], r.location, [sBarWin _openFrame].origin.y + 2);
+    sHot = i; OpenWindowDisplay(sBarWin);					/* the open title gets its highlight in the image */
+    NSMenuItem *chosen = PopupMenu([top submenu], r.location, [sBarWin _openFrame].origin.y - 1);
+    sHot = -1; OpenWindowDisplay(sBarWin);
     if (chosen) OpenSendAction([chosen action], [chosen target], chosen);
 }
 @end
 
-/* ---- the menu bar of the system (topbar/MenuMirror.m): the menus are published over /tmp/wsmenu.sock, the actions come back ---- */
-#include <sys/socket.h>
-#include <sys/un.h>
-#include <unistd.h>
-static int sBarFd = -1; static NSMutableDictionary *sItemsById;
-static id TargetFor(SEL a, id explicit)
+/* draws the bar into its window (never ordered in) and hands it over when the titles moved */
+void OpenMenuBarUpdate(void)
 {
-    if (explicit) return [explicit respondsToSelector:a] ? explicit : nil;
-    NSWindow *kw = OpenKeyWindow(); id r = [kw firstResponder];
-    for (int i = 0; r && i < 30; i++, r = [r nextResponder]) if ([r respondsToSelector:a]) return r;
-    id cands[6] = { kw, [kw delegate], [kw respondsToSelector:@selector(windowController)] ? [kw performSelector:@selector(windowController)] : nil, nil, NSApp, [NSApp delegate] };
-    id wc = cands[2]; if (wc && [wc respondsToSelector:@selector(document)]) cands[3] = [wc performSelector:@selector(document)];
-    for (int i = 0; i < 6; i++) if (cands[i] && [cands[i] respondsToSelector:a]) return cands[i];
-    Class dcc = NSClassFromString(@"NSDocumentController"); id dc = dcc ? [dcc performSelector:@selector(sharedDocumentController)] : nil; return dc && [dc respondsToSelector:a] ? dc : nil;
-}
-static BOOL ItemEnabled(NSMenuItem *it)
-{
-    if (![it isEnabled]) return NO;
-    if (![it action]) return YES;			/* a submenu title */
-    id t = TargetFor([it action], [it target]); if (!t) return NO;
-    if ([t respondsToSelector:@selector(validateMenuItem:)]) return ((BOOL(*)(id, SEL, id))objc_msgSend)(t, @selector(validateMenuItem:), it);
-    return YES;
-}
-static NSArray *Describe(NSMenu *m, NSMutableDictionary *ids)
-{
-    NSMutableArray *out = [NSMutableArray new];
-    for (NSMenuItem *it in [m itemArray]) {
-        if ([it isSeparatorItem]) { [out addObject:@{ @"sep": @YES }]; continue; }
-        if ([it respondsToSelector:@selector(isHidden)] && [it isHidden]) continue;
-        NSUInteger n = [ids count] + 1; ids[@(n)] = it;
-        NSMutableDictionary *d = [@{ @"id": @(n), @"title": [it title] ?: @"", @"key": [it keyEquivalent] ?: @"", @"mods": @(1048576), @"enabled": @(ItemEnabled(it)), @"state": @([it state]) } mutableCopy];
-        if ([it submenu]) d[@"items"] = Describe([it submenu], ids);
-        [out addObject:d];
-    }
-    return out;
-}
-static void SendFrame(NSDictionary *o)
-{
-    NSData *j = [NSJSONSerialization dataWithJSONObject:o options:0 error:NULL]; if (!j || sBarFd < 0) return;
-    unsigned char h[4] = { (unsigned char)([j length] >> 24), (unsigned char)([j length] >> 16), (unsigned char)([j length] >> 8), (unsigned char)[j length] };
-    write(sBarFd, h, 4); write(sBarFd, [j bytes], [j length]);
-}
-void OpenMenuPublish(BOOL full)
-{
-    if (sBarFd < 0) return;
-    sItemsById = [NSMutableDictionary new]; NSMutableArray *tops = [NSMutableArray new];
-    for (NSMenuItem *t in [[NSApp mainMenu] itemArray]) { NSString *ti = [t title]; if (![ti length] && [t submenu]) ti = [[t submenu] title]; if ([t submenu]) [tops addObject:@{ @"title": ti ?: @"", @"items": Describe([t submenu], sItemsById) }]; }
-    NSString *name = [[NSProcessInfo processInfo] processName];
-    SendFrame(@{ @"cmd": @"menus", @"pid": @(getpid()), @"name": name, @"menus": tops });
-}
-static BOOL ConnectBar(void)
-{
-    const char *path = getenv("WSMENU_SOCKET") ?: "/tmp/wsmenu.sock";
-    int fd = socket(AF_UNIX, SOCK_STREAM, 0); struct sockaddr_un a; memset(&a, 0, sizeof a); a.sun_family = AF_UNIX; strlcpy(a.sun_path, path, sizeof a.sun_path);
-    if (connect(fd, (struct sockaddr *)&a, sizeof a) != 0) { close(fd); return NO; }
-    sBarFd = fd;
-    dispatch_async(dispatch_queue_create("open.menubar", DISPATCH_QUEUE_SERIAL), ^{
-        NSMutableData *buf = [NSMutableData new];
-        for (;;) {
-            char tmp[4096]; ssize_t n = read(sBarFd, tmp, sizeof tmp); if (n <= 0) { sBarFd = -1; return; }
-            [buf appendBytes:tmp length:(NSUInteger)n];
-            while ([buf length] >= 4) {
-                const unsigned char *p = [buf bytes]; NSUInteger len = ((NSUInteger)p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]; if ([buf length] < 4 + len) break;
-                id o = [NSJSONSerialization JSONObjectWithData:[buf subdataWithRange:NSMakeRange(4, len)] options:0 error:NULL]; [buf replaceBytesInRange:NSMakeRange(0, 4 + len) withBytes:NULL length:0];
-                if ([o isKindOfClass:[NSDictionary class]] && [o[@"cmd"] isEqualToString:@"action"]) {
-                    NSNumber *idn = o[@"id"];
-                    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ NSMenuItem *it = sItemsById[idn]; if (it && [it action]) OpenSendAction([it action], [it target], it); OpenMenuPublish(YES); });
-                    CFRunLoopWakeUp(CFRunLoopGetMain());
-                }
-            }
-        }
-    });
-    return YES;
+    if (!sBarWin) return;
+    OpenWindowDisplay(sBarWin);
+    int32_t brk[64]; int n = 0; for (NSValue *v in sRects) if (n < 64) { NSRange r = [v rangeValue]; brk[n++] = (int32_t)(r.location + r.length); }
+    static int32_t last[64]; static int lastn = -1;
+    if (n && (n != lastn || memcmp(last, brk, sizeof(int32_t) * (size_t)n))) { if (OpenMenuBarHandOver(sBarWin, brk, n) == 0) { memcpy(last, brk, sizeof(int32_t) * (size_t)n); lastn = n; } }
 }
 
 void OpenMenuBarShow(void)
 {
-    if (!sMenu && ConnectBar()) { OpenMenuPublish(YES); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: menus published to the system menu bar\n"); return; }
-    if (sBarFd >= 0) { OpenMenuPublish(YES); return; }
     sMenu = [NSApp mainMenu]; if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: menubar: mainMenu %p items %lu\n", (__bridge void *)sMenu, (unsigned long)[[sMenu itemArray] count]);
     if (!sMenu || ![[sMenu itemArray] count]) return;
-    NSWindow *w = [[NSWindow alloc] initWithContentRect:CGRectMake(0, 800 - 24, 1280, 24) styleMask:0 backing:NSBackingStoreBuffered defer:NO];
-    [w setContentView:[[OpenBarView alloc] initWithFrame:CGRectMake(0, 0, 1280, 24)]]; sBarWin = w;
-    [w makeKeyAndOrderFront:nil];
+    if (!sBarWin) {
+        CGFloat sh = OpenScreenHeight();
+        NSWindow *w = [[NSWindow alloc] initWithContentRect:CGRectMake(0, sh - 30, OpenScreenWidth(), 30) styleMask:0 backing:NSBackingStoreBuffered defer:NO];
+        [w setContentView:[[OpenBarView alloc] initWithFrame:CGRectMake(0, 0, OpenScreenWidth(), 30)]]; sBarWin = w; OpenWindowEnsure(w);
+    }
+    OpenMenuBarUpdate();
 }
 
 /* command + key: the item of the menus with that key equivalent */
@@ -218,7 +163,7 @@ static NSMenuItem *FindKey(NSMenu *m, NSString *k)
 BOOL OpenMenuKeyEquivalent(int kc, BOOL shift)
 {
     static const char *pl = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.\0\0`";
-    NSMenu *root = sMenu ?: [NSApp mainMenu];		/* the system bar publishes the main menu: the key equivalents are those of the app's menu */
+    NSMenu *root = sMenu ?: [NSApp mainMenu];
     if (!root || kc >= 51 || !pl[kc]) return NO;
     NSMenuItem *it = FindKey(root, [NSString stringWithFormat:@"%c", pl[kc]]); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: keyequiv %c -> %s action %s\n", pl[kc], it ? [[it title] UTF8String] : "none", it && [it action] ? sel_getName([it action]) : "-"); if (!it || ![it action]) return NO;
     OpenSendAction([it action], [it target], it); return YES;
