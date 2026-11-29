@@ -1,4 +1,5 @@
 /* OpenDocument.m — NSWindowController (nib-driven windows), NSDocument creation/showing and NSDocumentController: untitled and opened documents, as far as a document-based app needs at launch */
+#import <objc/message.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 #import "NSWindow.h"
