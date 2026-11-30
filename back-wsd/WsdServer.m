@@ -146,7 +146,10 @@ extern BOOL WsdAppearanceIsDark(void);
 	screenW = w; screenH = h;
 	[NSScreen resetScreens];
 	{ NSWindow *mw = [[NSApp mainMenu] window];	/* the menu bar window keeps its place relative to the top (an application that is not in front keeps its bar hidden above the screen) and is as wide as the screen */
-	  if (mw) { NSRect f = [mw frame]; f.size.width = w; f.origin.x = 0; f.origin.y += dH; [mw setFrame: f display: NO]; } }
+	  if (mw) { NSRect f = [mw frame]; f.size.width = w; f.origin.x = 0; f.origin.y += dH; [mw setFrame: f display: NO]; }
+	  /* every other window keeps its distance from the top of the screen, as on the Mac (Cocoa's origin is the bottom: without this a menu open while the screen got smaller
+	   * showed its items lower, under an empty band, and documents slid down) */
+	  for (NSWindow *ow in [NSApp windows]) { if (ow == mw || !dH) continue; NSRect f = [ow frame]; f.origin.y += dH; [ow setFrame: f display: NO]; } }
 	[[NSNotificationCenter defaultCenter] postNotificationName: NSApplicationDidChangeScreenParametersNotification object: NSApp];
 }
 - (NSArray *) screenList { return [NSArray arrayWithObject: [NSNumber numberWithInt: 0]]; }
