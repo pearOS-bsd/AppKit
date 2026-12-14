@@ -1,6 +1,10 @@
 /* sound_play FILE|NAME [stop]: plays a sound with NSSound and NSBeep on a system with CoreAudio; prints what the calls answer and waits for the delegate.  (Built as a Mach-O program
  * against Apple's Foundation; not part of make test, which has no audio device.) */
+#ifdef APPLE_APPKIT          /* the same program against the Mac's AppKit: the two outputs are compared (CI) */
+#import <AppKit/AppKit.h>
+#else
 #import "../src/NSSound.h"
+#endif
 #include <unistd.h>
 
 @interface Listener : NSObject <NSSoundDelegate> { @public int done; }

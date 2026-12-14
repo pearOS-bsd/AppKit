@@ -1,0 +1,25 @@
+name: nssound
+on:
+  push:
+    paths: ['decompiled/src/NSSound.*', 'decompiled/src/NSBeep.m', 'decompiled/test/*sound*', '.github/workflows/nssound.yml']
+jobs:
+  compare:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit test
+        working-directory: decompiled
+        run: |
+          clang -fobjc-arc -Wall -o /tmp/test_nssound src/NSSound.m test/test_nssound.m -framework Foundation
+          /tmp/test_nssound
+      - name: The same program against Apple's NSSound and ours
+        working-directory: decompiled
+        run: |
+          clang -fobjc-arc -o /tmp/ours src/NSSound.m src/NSBeep.m test/sound_play.m -framework Foundation
+          clang -fobjc-arc -o /tmp/apple -DAPPLE_APPKIT test/sound_play.m -framework AppKit
+          for args in Glass "Glass stop" no-such-sound; do
+            /tmp/apple $args > /tmp/apple.txt || true
+            /tmp/ours $args > /tmp/ours.txt || true
+            echo "== $args (Apple, then ours)"; cat /tmp/apple.txt; echo --; cat /tmp/ours.txt
+            diff /tmp/apple.txt /tmp/ours.txt
+          done
