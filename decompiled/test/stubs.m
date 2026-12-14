@@ -7,7 +7,7 @@
 
 /* Count beeps so the test can assert on them. */
 int gNSBeepCount = 0;
-void NSBeep(void) { gNSBeepCount++; }
+__attribute__((weak)) void NSBeep(void) { gNSBeepCount++; }   /* weak: the built /open/AppKit has src/NSBeep.m */
 
 /* Record the last KVO dependency key registered. */
 NSString *gLastKVODependencyKey = nil;

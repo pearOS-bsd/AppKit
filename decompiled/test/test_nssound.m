@@ -25,8 +25,12 @@ int main(void)
         /* loops (bit0) and playing (bit1) are independent */
         CHECK(s.isPlaying == NO, "setting loops does not start playback");
 
-        s.name = @"Submarine";
+        CHECK([s setName:@"Submarine"], "name set");
         CHECK([s.name isEqualToString:@"Submarine"], "name round-trips");
+        CHECK([NSSound soundNamed:@"Submarine"] == s, "a named sound is found by its name");
+        CHECK(![[[NSSound alloc] init] setName:@"Submarine"], "a name is taken once");
+        CHECK([s play] == NO && [s stop] == NO && [s pause] == NO && [s resume] == NO, "nothing to play without a file");
+        CHECK([NSSound soundNamed:@"no-such-sound"] == nil, "an unknown name");
 
         fprintf(stderr, "\n%d checks, %d failures\n", gChecks, gFails);
     }
