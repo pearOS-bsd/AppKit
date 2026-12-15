@@ -2,8 +2,9 @@
  *   constants_dump names.tsv [dylib]   > values.tsv       lines: NAME<TAB>string|double<TAB>value   (names the library does not export are left out) */
 #import <Foundation/Foundation.h>
 #import <dlfcn.h>
-#import <mach-o/getsect.h>
-#import <mach-o/dyld.h>
+#import <mach/mach.h>
+#import <mach/mach_vm.h>
+extern int __CFConstantStringClassReference[];
 static NSString *Esc(NSString *s)
 {
     NSMutableString *o = [NSMutableString string];
@@ -21,14 +22,12 @@ int main(int argc, char **argv)
         for (NSString *line in [list componentsSeparatedByString:@"\n"]) {
             NSArray *f = [line componentsSeparatedByString:@"\t"]; if (f.count < 2) continue;
             void *p = dlsym(h, [f[0] UTF8String]); if (!p) continue;
-            if ([f[1] isEqualToString:@"any"]) {   /* a name of the symbol table: it is a string constant when the pointer in it points into the literal strings of its own image */
+            if ([f[1] isEqualToString:@"any"]) {   /* a name of the symbol table: it is a string constant when the pointer in it points to a literal string object (its first word is the class reference of the compiler's literals) */
                 nFound++;
-                Dl_info info; if (!dladdr(p, &info)) { nNoAddr++; continue; }
-                unsigned long sz = 0; uint8_t *sec = getsectiondata((const struct mach_header_64 *)info.dli_fbase, "__DATA", "__cfstring", &sz);
-                if (!sec) sec = getsectiondata((const struct mach_header_64 *)info.dli_fbase, "__DATA_CONST", "__cfstring", &sz);
-                if (!sec) { nNoSect++; continue; }
                 uintptr_t a = (uintptr_t)*(void **)p & 0x00007fffffffffffULL;
-                if (a < (uintptr_t)sec || a >= (uintptr_t)sec + sz) { nOut++; if (nOut < 4) fprintf(stderr, "out of range: %s value %p section %p+%lu\n", [f[0] UTF8String], *(void **)p, sec, sz); continue; }
+                uintptr_t isa = 0; mach_vm_size_t got = 0;
+                if (a < 0x1000 || mach_vm_read_overwrite(mach_task_self(), a, sizeof isa, (mach_vm_address_t)&isa, &got) != KERN_SUCCESS || got != sizeof isa) { nNoSect++; continue; }
+                if ((isa & 0x00007fffffffffffULL) != (uintptr_t)&__CFConstantStringClassReference) { nOut++; continue; }
                 nAny++;
                 f = @[f[0], @"string"];
             }
