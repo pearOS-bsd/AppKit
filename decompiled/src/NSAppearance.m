@@ -11,12 +11,6 @@
  */
 #import "NSAppearance.h"
 
-NSAppearanceName const NSAppearanceNameAqua = @"NSAppearanceNameAqua";
-NSAppearanceName const NSAppearanceNameDarkAqua = @"NSAppearanceNameDarkAqua";
-NSAppearanceName const NSAppearanceNameVibrantLight = @"NSAppearanceNameVibrantLight";
-NSAppearanceName const NSAppearanceNameVibrantDark = @"NSAppearanceNameVibrantDark";
-NSAppearanceName const NSAppearanceNameAccessibilityHighContrastAqua = @"NSAppearanceNameAccessibilityHighContrastAqua";
-NSAppearanceName const NSAppearanceNameAccessibilityHighContrastDarkAqua = @"NSAppearanceNameAccessibilityHighContrastDarkAqua";
 
 static NSAppearance *sCurrentDrawingAppearance = nil;
 

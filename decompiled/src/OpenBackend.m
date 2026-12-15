@@ -328,13 +328,6 @@ void NSRectFill(CGRect r)
 /* ---- text: attribute names and string drawing through CoreText ---- */
 #import "NSFont.h"
 #import <CoreText/CoreText.h>
-NSString *const NSFontAttributeName = @"NSFont";
-NSString *const NSForegroundColorAttributeName = @"NSColor";
-NSString *const NSParagraphStyleAttributeName = @"NSParagraphStyle";
-NSString *const NSBackgroundColorAttributeName = @"NSBackgroundColor";
-NSString *const NSUnderlineStyleAttributeName = @"NSUnderline";
-NSString *const NSKernAttributeName = @"NSKern";
-NSString *const NSShadowAttributeName = @"NSShadow";
 
 static CTLineRef OpenLine(NSString *s, NSDictionary *attrs, CGFloat *ascent, CGFloat *descent, CGFloat *width)
 {
