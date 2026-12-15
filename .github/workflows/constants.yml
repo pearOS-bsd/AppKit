@@ -1,0 +1,36 @@
+name: constants
+on:
+  push:
+    paths: ['tools/appkit-constants.py', 'tools/gen-constants.py', 'decompiled/test/constants_dump.m', 'decompiled/src/AppKitConstants.m', '.github/workflows/constants.yml']
+  workflow_dispatch:
+jobs:
+  compare:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: The constants the headers of this SDK declare
+        run: |
+          mkdir -p out
+          python3 tools/appkit-constants.py "$(xcrun --show-sdk-path)" > out/names.tsv
+          wc -l out/names.tsv; cut -f2 out/names.tsv | sort | uniq -c
+      - name: Their values in Apple's AppKit
+        run: |
+          clang -fobjc-arc -o out/dump_apple decompiled/test/constants_dump.m -framework Foundation -framework AppKit
+          out/dump_apple out/names.tsv > out/apple.tsv
+          wc -l out/apple.tsv; cut -f2 out/apple.tsv | sort | uniq -c; grep -c "not a string" out/apple.tsv || true
+          comm -23 <(cut -f1 out/names.tsv | sort) <(cut -f1 out/apple.tsv | sort) > out/not-exported.txt; wc -l out/not-exported.txt
+      - name: The file generated from them, and the committed one, against Apple's
+        run: |
+          python3 tools/gen-constants.py out/apple.tsv > out/AppKitConstants.m
+          clang -fobjc-arc -dynamiclib -o out/libgen.dylib out/AppKitConstants.m -framework Foundation -framework CoreGraphics
+          clang -fobjc-arc -o out/dump_plain decompiled/test/constants_dump.m -framework Foundation
+          out/dump_plain out/names.tsv out/libgen.dylib > out/gen.tsv
+          diff out/apple.tsv out/gen.tsv && echo "generated file reproduces Apple's values"
+          if [ -f decompiled/src/AppKitConstants.m ]; then
+            clang -fobjc-arc -dynamiclib -o out/libours.dylib decompiled/src/AppKitConstants.m -framework Foundation -framework CoreGraphics
+            out/dump_plain out/names.tsv out/libours.dylib > out/ours.tsv
+            diff out/apple.tsv out/ours.tsv && echo "committed file reproduces Apple's values"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: constants, path: out }
