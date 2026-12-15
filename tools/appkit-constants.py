@@ -13,10 +13,15 @@ def text(p):
     s = re.sub(r"/\*.*?\*/", " ", s, flags=re.S)
     return re.sub(r"//[^\n]*", " ", s)
 strtypes = {"NSString"}
+dbltypes = {"CGFloat", "double", "float"}
 for n in ("Foundation", "AppKit", "CoreFoundation"):
     for p in headers(n):
         for m in re.finditer(r"typedef\s+NSString\s*\*\s*(?:_Nonnull\s+|_Nullable\s+)?(?:const\s+)?(\w+)", text(p)):
             strtypes.add(m.group(1))
+for n in ("Foundation", "AppKit", "CoreGraphics"):
+    for p in headers(n):
+        for m in re.finditer(r"typedef\s+(?:CGFloat|double|float)\s+(\w+)", text(p)):
+            dbltypes.add(m.group(1))
 out = {}
 for p in headers("AppKit"):
     t = text(p)
@@ -36,7 +41,7 @@ for p in headers("AppKit"):
         head = toks[:-1]
         if any(x in strtypes for x in head) and "*" in head or ("NSString" in head and "*" in head) or any(x in strtypes for x in head):
             out[name] = "string"
-        elif any(x in ("CGFloat", "double", "float") for x in head) and "*" not in head:
+        elif any(x in dbltypes for x in head) and "*" not in head:
             out[name] = "double"
 for k in sorted(out):
     print(f"{k}\t{out[k]}")
