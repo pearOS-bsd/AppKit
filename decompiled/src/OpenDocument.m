@@ -354,4 +354,3 @@ void OpenLayerPaint(NSView *v, CGContextRef cg, CGRect b)
 }
 
 /* UIFoundation looks this constant up when it saves an attributed string */
-NSString *const NSAppearanceNameSystem = @"NSAppearanceNameSystem";
