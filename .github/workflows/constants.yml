@@ -1,7 +1,7 @@
 name: constants
 on:
   push:
-    paths: ['tools/appkit-constants.py', 'tools/gen-constants.py', 'decompiled/test/constants_dump.m', 'decompiled/src/AppKitConstants.m', '.github/workflows/constants.yml']
+    paths: ['tools/appkit-constants.py', 'tools/appkit-private-names.tsv', 'tools/gen-constants.py', 'decompiled/test/constants_dump.m', 'decompiled/src/AppKitConstants.m', '.github/workflows/constants.yml']
   workflow_dispatch:
 jobs:
   compare:
@@ -12,6 +12,7 @@ jobs:
         run: |
           mkdir -p out
           python3 tools/appkit-constants.py "$(xcrun --show-sdk-path)" > out/names.tsv
+          cat tools/appkit-private-names.tsv >> out/names.tsv   # names of the symbol table of the real AppKit that no public header declares
           wc -l out/names.tsv; cut -f2 out/names.tsv | sort | uniq -c
       - name: Their values in Apple's AppKit
         run: |
