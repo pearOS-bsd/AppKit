@@ -3,7 +3,7 @@ name: window
 # the same way as for the Mac VM), the pixels diffed.  x86_64 = the architecture of the Mac VM.
 on:
   push:
-    paths: ['decompiled/src/Open*.m', 'decompiled/test/window_probe.m', 'tools/pixeldiff.py', '.github/workflows/window.yml']
+    paths: ['decompiled/src/**', 'decompiled/test/probe_compat.h', 'decompiled/test/window_hello.m', 'decompiled/test/window_probe.m', 'tools/pixeldiff.py', '.github/workflows/window.yml']
   workflow_dispatch:
 jobs:
   compare:
