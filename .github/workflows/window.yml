@@ -36,7 +36,8 @@ jobs:
       - name: The probe against ours
         run: |
           clang -arch x86_64 -fobjc-arc -Wno-everything -o res/probe_ours appkit-src/decompiled/test/window_probe.m out/AppKit -Wl,-undefined,dynamic_lookup -framework Foundation -framework CoreGraphics
-          vtool -show-build res/probe_ours | head -3; otool -L res/probe_ours | grep -i -E 'appkit|out/' || true
+          install_name_tool -change /open/AppKit $PWD/out/AppKit res/probe_ours   # the install name is /open/AppKit (the path on pearOS); here the file is in the workspace
+          otool -L res/probe_ours | grep -i appkit
           res/probe_ours > res/ours.txt 2> res/ours.err || echo "exit $?"
           wc -l res/ours.txt; grep IMAGE res/ours.err; head -5 res/ours.err
       - name: Diff
