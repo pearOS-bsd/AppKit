@@ -107,15 +107,9 @@ int NSApplicationMain(int argc, const char *argv[])
     }
     return 0;
 }
-void NSRectFillUsingOperation(CGRect r, NSInteger op) { NSRectFill(r); }
-void NSFrameRectWithWidthUsingOperation(CGRect r, CGFloat w, NSInteger op)
-{
-    CGContextRef cg = [[NSGraphicsContext currentContext] CGContext]; if (!cg) return;
-    CGContextFillRect(cg, CGRectMake(r.origin.x, r.origin.y, r.size.width, w)); CGContextFillRect(cg, CGRectMake(r.origin.x, r.origin.y + r.size.height - w, r.size.width, w));
-    CGContextFillRect(cg, CGRectMake(r.origin.x, r.origin.y, w, r.size.height)); CGContextFillRect(cg, CGRectMake(r.origin.x + r.size.width - w, r.origin.y, w, r.size.height));
-}
+/* NSRectFillUsingOperation, NSFrameRectWithWidthUsingOperation: OpenDrawing.m */
 /* Swift overlay: CGRect.fill(using:) / CGRect.frame(withWidth:using:) — the arguments come in registers like in C (x y w h in xmm0-3, the operation in rdi) */
 void open_swift_fill(double x, double y, double w, double h, long op) __asm__("_$sSo6CGRectV6AppKitE4fill5usingySo22NSCompositingOperationV_tF");
-void open_swift_fill(double x, double y, double w, double h, long op) { NSRectFill(CGRectMake(x, y, w, h)); }
+void open_swift_fill(double x, double y, double w, double h, long op) { NSRectFillUsingOperation(CGRectMake(x, y, w, h), op); }
 void open_swift_frame(double x, double y, double w, double h, double fw, long op) __asm__("_$sSo6CGRectV6AppKitE5frame9withWidth5usingy12CoreGraphics7CGFloatV_So22NSCompositingOperationVtF");
 void open_swift_frame(double x, double y, double w, double h, double fw, long op) { NSFrameRectWithWidthUsingOperation(CGRectMake(x, y, w, h), fw, op); }

@@ -1,0 +1,48 @@
+name: window
+# One program that draws views into a bitmap (decompiled/test/window_probe.m), run against Apple's AppKit and against this one (built by open/build-appkit.sh on the runner,
+# the same way as for the Mac VM), the pixels diffed.  x86_64 = the architecture of the Mac VM.
+on:
+  push:
+    paths: ['decompiled/src/Open*.m', 'decompiled/test/window_probe.m', 'tools/pixeldiff.py', '.github/workflows/window.yml']
+  workflow_dispatch:
+jobs:
+  compare:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: appkit-src }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/open, ref: wf/appkit-diff, path: open }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/WindowServer, path: WindowServer }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/SkyLight, path: SkyLight }
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreUI, path: CoreUI }
+      - name: Our AppKit (open/build-appkit.sh, the tree that open/deploy.sh makes)
+        run: |
+          R=$PWD/tree; mkdir -p $R/include $R/src $R/appkit $R/coreui
+          cp -R WindowServer/include/. $R/include/; cp -R SkyLight/include/. $R/include/
+          for f in client compositor_sw region ipc evrec buffer; do cp WindowServer/src/$f.c $R/src/; done
+          cp -R appkit-src/. $R/appkit/; cp -R open $R/open; cp -R CoreUI/. $R/coreui/
+          sh $R/open/build-appkit.sh $PWD/out 2>&1 | tee out-build.txt | grep -E 'FAILED|error|built' || true
+          ls -la out/AppKit
+      - name: The probe against Apple's AppKit
+        run: |
+          mkdir -p res
+          clang -arch x86_64 -fobjc-arc -Wno-everything -o res/probe_apple appkit-src/decompiled/test/window_probe.m -framework Foundation -framework AppKit -framework CoreGraphics
+          res/probe_apple > res/apple.txt 2> res/apple.err || echo "exit $?"
+          wc -l res/apple.txt; grep IMAGE res/apple.err; head -3 res/apple.err
+      - name: The probe against ours
+        run: |
+          clang -arch x86_64 -fobjc-arc -Wno-everything -o res/probe_ours appkit-src/decompiled/test/window_probe.m out/AppKit -Wl,-undefined,dynamic_lookup -framework Foundation -framework CoreGraphics
+          vtool -show-build res/probe_ours | head -3; otool -L res/probe_ours | grep -i -E 'appkit|out/' || true
+          res/probe_ours > res/ours.txt 2> res/ours.err || echo "exit $?"
+          wc -l res/ours.txt; grep IMAGE res/ours.err; head -5 res/ours.err
+      - name: Diff
+        run: python3 appkit-src/tools/pixeldiff.py res/apple.txt res/ours.txt | tee res/diff.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window, path: |
+            res
+            out-build.txt }

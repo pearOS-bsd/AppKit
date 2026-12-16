@@ -87,6 +87,9 @@ static void OpenDrawView(NSView *v, CGContextRef cg)
     CGContextRestoreGState(cg);
 }
 
+/* a view and its subviews into a context the caller made (OpenDrawing.m: -displayRectIgnoringOpacity:inContext:) */
+void OpenDrawViewTree(NSView *v, CGContextRef cg) { OpenDrawView(v, cg); }
+
 static void OpenDump(NSView *v, int d)
 {
     CGRect f = [v frame];
@@ -319,11 +322,7 @@ void OpenRunLoop(void)
 }
 @end
 
-void NSRectFill(CGRect r)
-{
-    CGContextRef cg = [[NSGraphicsContext currentContext] CGContext];
-    if (cg) CGContextFillRect(cg, r);
-}
+/* NSRectFill, NSRectFillUsingOperation and the other drawing functions: OpenDrawing.m */
 
 /* ---- text: attribute names and string drawing through CoreText ---- */
 #import "NSFont.h"
