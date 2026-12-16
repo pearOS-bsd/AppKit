@@ -3,7 +3,7 @@ name: window
 # the same way as for the Mac VM), the pixels diffed.  x86_64 = the architecture of the Mac VM.
 on:
   push:
-    paths: ['decompiled/src/**', 'decompiled/test/probe_compat.h', 'decompiled/test/window_hello.m', 'decompiled/test/window_probe.m', 'decompiled/test/display_probe.m', 'tools/pixeldiff.py', '.github/workflows/window.yml']
+    paths: ['decompiled/src/**', 'decompiled/test/probe_compat.h', 'decompiled/test/window_hello.m', 'decompiled/test/window_probe.m', 'decompiled/test/display_probe.m', 'tools/pixeldiff.py', 'tools/cgfill_probe.c', '.github/workflows/window.yml']
   workflow_dispatch:
 jobs:
   compare:
@@ -54,6 +54,11 @@ jobs:
           grep -h IMAGE res/dapple.err res/dours.err; grep -h DISP res/dapple.txt | head -80
           echo ---- ours; grep -h DISP res/dours.txt | head -80; head -5 res/dours.err
           python3 appkit-src/tools/pixeldiff.py res/dapple.txt res/dours.txt | tee res/ddiff.txt
+        continue-on-error: true
+      - name: CoreGraphics fill rounding (Apple's CG: which call gives 0x4c)
+        run: |
+          clang -arch x86_64 -o res/cgfill appkit-src/tools/cgfill_probe.c -framework CoreGraphics
+          res/cgfill | tee res/cgfill.txt
         continue-on-error: true
       - name: Diff
         run: python3 appkit-src/tools/pixeldiff.py res/apple.txt res/ours.txt | tee res/diff.txt
