@@ -178,8 +178,9 @@ static NSWindingRule sDefaultWindingRule = NSWindingRuleNonZero;
     return CGPathGetCurrentPoint(_path);
 }
 
-- (CGRect)bounds { return CGPathGetBoundingBox(_path); }
-- (CGRect)controlPointBounds { return CGPathGetPathBoundingBox(_path); }
+/* -bounds is the tight box of the curves (CGPathGetPathBoundingBox), -controlPointBounds the box of all points (CGPathGetBoundingBox): measured with test/window_probe.m */
+- (CGRect)bounds { return CGPathGetPathBoundingBox(_path); }
+- (CGRect)controlPointBounds { return CGPathGetBoundingBox(_path); }
 - (CGPathRef)CGPath { return _path; }
 
 /* element walk via CGPathApply */
