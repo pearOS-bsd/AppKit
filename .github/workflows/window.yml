@@ -55,7 +55,7 @@ jobs:
           echo ---- ours; grep -h DISP res/dours.txt | head -80; head -5 res/dours.err
           python3 appkit-src/tools/pixeldiff.py res/dapple.txt res/dours.txt | tee res/ddiff.txt
         continue-on-error: true
-      - name: CoreGraphics fill rounding (Apple's CG: which call gives 0x4c)
+      - name: CoreGraphics fill rounding
         run: |
           clang -arch x86_64 -o res/cgfill appkit-src/tools/cgfill_probe.c -framework CoreGraphics
           res/cgfill | tee res/cgfill.txt
