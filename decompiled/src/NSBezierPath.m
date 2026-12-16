@@ -7,7 +7,7 @@
  *   currentPoint       -> CGPathGetCurrentPoint (AppKit raises if the path is
  *                         empty — "No current point" — modelled here)
  *   bounds             -> CGPathGetBoundingBox (tight bbox of the painted path)
- *   controlPointBounds -> CGPathGetPathBoundingBox (bbox incl. control points)
+ *   controlPointBounds -> CGPathGetBoundingBox (bbox incl. control points; bounds is the tight CGPathGetPathBoundingBox)
  *   element access     -> CGPathApply walk, mapping CGPathElementType to
  *                         NSBezierPathElement (move/line/curve/close).
  * Dashing, glyphs, flattening/reversing, stroke/fill drawing = stage2.
