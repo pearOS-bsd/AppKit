@@ -108,6 +108,8 @@ int NSApplicationMain(int argc, const char *argv[])
     return 0;
 }
 /* NSRectFillUsingOperation, NSFrameRectWithWidthUsingOperation: OpenDrawing.m */
+void NSRectFillUsingOperation(CGRect r, NSInteger op);
+void NSFrameRectWithWidthUsingOperation(CGRect r, CGFloat w, NSInteger op);
 /* Swift overlay: CGRect.fill(using:) / CGRect.frame(withWidth:using:) — the arguments come in registers like in C (x y w h in xmm0-3, the operation in rdi) */
 void open_swift_fill(double x, double y, double w, double h, long op) __asm__("_$sSo6CGRectV6AppKitE4fill5usingySo22NSCompositingOperationV_tF");
 void open_swift_fill(double x, double y, double w, double h, long op) { NSRectFillUsingOperation(CGRectMake(x, y, w, h), op); }

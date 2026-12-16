@@ -2,7 +2,22 @@
  * against this AppKit (the dylib built by open/build-appkit.sh); the two outputs are diffed (tools/pixeldiff.py, workflow window.yml).  Only the public API: the Apple SDK headers
  * are used for both, so a name that ours lacks shows up as an unresolved symbol or an unrecognized selector (printed as "MISSING"), not as a compile error. */
 #import <Foundation/Foundation.h>
+#if __has_include(<AppKit/AppKit.h>)
 #import <AppKit/AppKit.h>
+#else
+/* pearOS (no Apple SDK): our headers, and the declarations of the public calls that they leave out */
+#import "NSApplication.h"
+#import "NSWindow.h"
+#import "NSView.h"
+#import "NSColor.h"
+#import "NSBezierPath.h"
+#import "NSGraphicsContext.h"
+@interface NSBezierPath (ProbeDecl) - (void)fill; - (void)stroke; - (void)addClip; + (void)fillRect:(NSRect)r; + (void)strokeRect:(NSRect)r; + (void)strokeLineFromPoint:(NSPoint)a toPoint:(NSPoint)b; @end
+@interface NSView (ProbeDecl) - (void)displayRectIgnoringOpacity:(NSRect)r inContext:(NSGraphicsContext *)c; @end
+@interface NSColor (ProbeDecl) + (NSColor *)colorWithDeviceRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a; - (void)set; - (void)setFill; - (void)setStroke; @end
+void NSRectFill(NSRect r); void NSRectFillUsingOperation(NSRect r, NSInteger op); void NSFrameRect(NSRect r); void NSFrameRectWithWidth(NSRect r, CGFloat w);
+enum { NSCompositingOperationSourceOver = 2 };
+#endif
 #import <objc/runtime.h>
 
 enum { W = 48, H = 36 };
