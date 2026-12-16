@@ -64,33 +64,41 @@ static OpenWin *OpenWinOf(NSWindow *w, BOOL create)
 
 /* a view and its subviews into the current CGContext: the origin of the view, flipped views get a y axis that goes down */
 extern void OpenLayerPaint(NSView *v, CGContextRef cg, CGRect b);
-static void OpenDrawViewIn(NSView *v, CGContextRef cg, BOOL parentDown)
+/* dirty: the rectangle to draw in the coordinates of v (the argument of drawRect:), NULL = the whole view (the window path, which clears its buffer first) */
+static void OpenDrawViewIn(NSView *v, CGContextRef cg, BOOL parentDown, const CGRect *dirty)
 {
     if ([v isKindOfClass:NSClassFromString(@"NSClipView")]) for (NSView *d in [v subviews]) if ([d frame].size.width <= 0 || [d frame].size.height <= 0) [d setFrame:[v bounds]];		/* a document view without a size takes the one of its clip view (as the scroll view does it) */
     CGRect fr = [v frame], b = [v bounds];
     BOOL flip = [v isFlipped] != parentDown;		/* the y axis of the context points the way the parent's does; a view that is flipped against its parent turns it over inside its frame */
     CGContextSaveGState(cg);
     CGContextTranslateCTM(cg, fr.origin.x, fr.origin.y);
-    CGContextClipToRect(cg, CGRectMake(0, 0, fr.size.width, fr.size.height));
+    /* the window path clips every view to its frame; the rectangle path (cacheDisplayInRect:) follows macOS 26, where a view does not clip (clipsToBounds is NO) unless it is a clip view; a nested view of the same program draws beyond its frame there (measured) */
+    if (!dirty || [v isKindOfClass:NSClassFromString(@"NSClipView")]) CGContextClipToRect(cg, CGRectMake(0, 0, fr.size.width, fr.size.height));
     if (flip) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
     NSGraphicsContext *gc = [NSGraphicsContext graphicsContextWithCGContext:cg flipped:[v isFlipped]];
     NSGraphicsContext *old = [NSGraphicsContext currentContext];
     [NSGraphicsContext setCurrentContext:gc];
     OpenLayerPaint(v, cg, b);
     if (getenv("OPEN_DEBUG") && ([v isKindOfClass:NSClassFromString(@"NSText")] || [v isKindOfClass:NSClassFromString(@"NSScrollView")])) { static int n; if (n++ < 6) { id bc = [v respondsToSelector:@selector(backgroundColor)] ? [v performSelector:@selector(backgroundColor)] : nil; fprintf(stderr, "open: bg %s draws=%d color=%s\n", class_getName([v class]), [v respondsToSelector:@selector(drawsBackground)] ? ((BOOL(*)(id,SEL))objc_msgSend)(v, @selector(drawsBackground)) : -1, bc ? [[bc description] UTF8String] : "nil"); } }
-    [v drawRect:b];
+    CGRect rr = dirty ? *dirty : b; [v _openBeginDrawing:rr]; [v drawRect:rr]; [v _openEndDrawing];
     [NSGraphicsContext setCurrentContext:old];
     CGContextRestoreGState(cg);
     CGContextSaveGState(cg);
     CGContextTranslateCTM(cg, fr.origin.x, fr.origin.y);
     if (flip) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
-    for (NSView *s in [v subviews]) OpenDrawViewIn(s, cg, [v isFlipped]);
+    for (NSView *s in [v subviews]) {
+        if (!dirty) { OpenDrawViewIn(s, cg, [v isFlipped], NULL); continue; }
+        CGRect sf = [s frame]; if (!CGRectIntersectsRect(*dirty, sf)) continue;
+        CGRect sd = CGRectOffset(*dirty, -sf.origin.x, -sf.origin.y); OpenDrawViewIn(s, cg, [v isFlipped], &sd);
+    }
     CGContextRestoreGState(cg);
 }
-static void OpenDrawView(NSView *v, CGContextRef cg) { OpenDrawViewIn(v, cg, NO); }
+static void OpenDrawView(NSView *v, CGContextRef cg) { OpenDrawViewIn(v, cg, NO, NULL); }
 
 /* a view and its subviews into a context the caller made (OpenDrawing.m: -displayRectIgnoringOpacity:inContext:) */
 void OpenDrawViewTree(NSView *v, CGContextRef cg) { OpenDrawView(v, cg); }
+/* the same for a rectangle of the view only (cacheDisplayInRect:): drawRect: gets the rectangle in the coordinates of each view, a view that the rectangle does not reach is not drawn */
+void OpenDrawViewTreeRect(NSView *v, CGContextRef cg, CGRect dirty) { OpenDrawViewIn(v, cg, NO, &dirty); }
 
 static void OpenDump(NSView *v, int d)
 {
@@ -111,6 +119,8 @@ void OpenWindowDisplay(NSWindow *w)
     static int dumped; if (getenv("OPEN_DEBUG") && dumped++ < 2) OpenDump([w contentView], 0);
     OpenWin *o = OpenWinOf(w, NO);
     if (!o) return;
+    if ([w contentView]) [[w contentView] _openClearDirtyTree];		/* what is drawn now is drawn; a drawRect: that invalidates again is drawn at the next turn */
+    [w setViewsNeedDisplay:NO];
     CGContextSaveGState(o->cg);
     CGContextClearRect(o->cg, CGRectMake(0, 0, o->win.px->w, o->win.px->h));
     BOOL glass = !o->tb && [[w contentView] respondsToSelector:@selector(_openGlass)];
@@ -128,6 +138,22 @@ void OpenWindowDisplay(NSWindow *w)
     CGContextRestoreGState(o->cg);
     int fr_ = ws_win_flush(sConn, &o->win); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: display flush rc %d\n", fr_);
 }
+
+/* one drawing per window per turn of the main run loop, however many views were invalidated (the layers of AppKit are drawn in the commit of the transaction too) */
+void OpenWindowScheduleDisplay(NSWindow *w)
+{
+    static NSMutableSet *pending;
+    if (!OpenWinOf(w, NO)) return;						/* not on the screen yet: it is drawn when it is ordered front */
+    if (!pending) pending = [NSMutableSet set];
+    if ([pending containsObject:w]) return;
+    [pending addObject:w];
+    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ [pending removeObject:w]; if ([w viewsNeedDisplay]) OpenWindowDisplay(w); });
+    CFRunLoopWakeUp(CFRunLoopGetMain());
+}
+BOOL OpenWindowIsOnScreen(NSWindow *w) { return OpenWinOf(w, NO) != nil; }
+/* the buffer of the window for lockFocus: drawing goes straight into it, unlockFocus sends it to the window server */
+CGContextRef OpenWindowBuffer(NSWindow *w) { OpenWin *o = OpenWinOf(w, NO); return o ? o->cg : NULL; }
+void OpenWindowFlushBuffer(NSWindow *w) { OpenWin *o = OpenWinOf(w, NO); if (o) ws_win_flush(sConn, &o->win); }
 
 NSWindow *OpenKeyWindow(void) { return sKeyWindow; }
 CGFloat OpenScreenWidth(void) { OpenConn(); return sScreenW > 0 ? sScreenW : 1280; }
@@ -265,8 +291,6 @@ void OpenRunLoop(void)
     for (NSNumber *k in [sWindows keyEnumerator]) { NSWindow *c = [sWindows objectForKey:k]; if ([c contentView] == root) return c; }
     return nil;
 }
-- (void)setNeedsDisplay:(BOOL)flag { NSWindow *w = flag ? [self _openWindow] : nil; if (w) OpenWindowDisplay(w); }
-- (void)display { NSWindow *w = [self _openWindow]; if (w) OpenWindowDisplay(w); }
 @end
 
 @implementation NSColor (OpenDrawing)

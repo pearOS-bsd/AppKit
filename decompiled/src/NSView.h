@@ -49,6 +49,25 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)drawRect:(CGRect)dirtyRect;
 - (void)setNeedsDisplay:(BOOL)flag;
 - (void)display;
+- (BOOL)needsDisplay;
+- (void)setNeedsDisplayInRect:(CGRect)invalidRect;
+- (BOOL)needsToDrawRect:(CGRect)rect;
+- (void)getRectsBeingDrawn:(const CGRect * _Nullable * _Nullable)rects count:(NSInteger *)count;
+- (void)displayIfNeeded;
+- (void)displayRect:(CGRect)rect;
+- (void)displayIfNeededInRect:(CGRect)rect;
+- (void)displayIfNeededIgnoringOpacity;
+- (BOOL)canDraw;
+- (void)lockFocus;
+- (void)unlockFocus;
+- (BOOL)lockFocusIfCanDraw;
+- (void)_openMarkDirty:(CGRect)r;
+- (BOOL)_openTreeNeeds;
+- (void)_openClearDirtyTree;
+- (void)_openSetNeedsQuiet;
+- (void)_openBeginDrawing:(CGRect)r;
+- (void)_openEndDrawing;
+- (CGRect)_openDirtyRect;
 @end
 
 NS_ASSUME_NONNULL_END

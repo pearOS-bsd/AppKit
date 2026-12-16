@@ -8,6 +8,7 @@ def load(p):
         l = l.rstrip("\n")
         if l.startswith("SCENE "): cur = l.split()[1]; s[cur] = []
         elif l.startswith("EXCEPTION") or l.startswith("MISSING"): s.setdefault("!" + l.split()[1], []).append(l)
+        elif l.startswith(("DISP ", "PATH ")): pass
         elif cur is not None and l: s[cur].append([int(l[i:i+8], 16) for i in range(0, len(l), 8)])
     return s
 a, b = load(sys.argv[1]), load(sys.argv[2])

@@ -20,7 +20,7 @@ void NSRectFill(NSRect r); void NSRectFillUsingOperation(NSRect r, NSInteger op)
 - (void)displayIfNeeded; - (void)displayRect:(NSRect)r; - (void)displayIfNeededInRect:(NSRect)r; - (void)displayIfNeededIgnoringOpacity; - (BOOL)canDraw; - (BOOL)lockFocusIfCanDraw; - (void)lockFocus; - (void)unlockFocus;
 - (NSBitmapImageRep *)bitmapImageRepForCachingDisplayInRect:(NSRect)r; - (void)cacheDisplayInRect:(NSRect)r toBitmapImageRep:(NSBitmapImageRep *)rep;
 @end
-@interface NSWindow (ProbeDecl2) - (BOOL)viewsNeedDisplay; - (BOOL)isVisible; @end
+@interface NSWindow (ProbeDecl2) - (BOOL)viewsNeedDisplay; - (BOOL)isVisible; - (void)orderBack:(id)s; - (void)close; - (void)setReleasedWhenClosed:(BOOL)b; @end
 @interface NSBitmapImageRep (ProbeDecl2) - (NSInteger)pixelsWide; - (NSInteger)pixelsHigh; - (NSInteger)bitsPerPixel; - (NSInteger)samplesPerPixel; - (NSInteger)bitsPerSample; - (NSInteger)bytesPerRow; - (BOOL)hasAlpha; - (BOOL)isPlanar; - (unsigned char *)bitmapData; @end
 enum { NSCompositingOperationSourceOver = 2 };
 #endif
