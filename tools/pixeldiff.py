@@ -13,8 +13,12 @@ def load(p):
 a, b = load(sys.argv[1]), load(sys.argv[2])
 pa = [l for l in open(sys.argv[1]) if l.startswith("PATH ")]; pb = [l for l in open(sys.argv[2]) if l.startswith("PATH ")]
 pdiff = [(x, y) for x, y in zip(pa, pb) if x != y] + ([("lines apple %d" % len(pa), "ours %d" % len(pb))] if len(pa) != len(pb) else [])
-print("path lines identical: %d of %d" % (len(pa) - len(pdiff), len(pa)))
-for x, y in pdiff[:12]: print("  apple", x.strip()); print("  ours ", y.strip())
+da = [l for l in open(sys.argv[1]) if l.startswith("DISP ") or l.startswith("EXCEPTION")]; db = [l for l in open(sys.argv[2]) if l.startswith("DISP ") or l.startswith("EXCEPTION")]
+ddiff = [(x, y) for x, y in zip(da, db) if x != y] + ([("lines apple %d" % len(da), "ours %d" % len(db))] if len(da) != len(db) else [])
+pdiff += ddiff
+print("path lines identical: %d of %d" % (len(pa) - (len(pdiff) - len(ddiff)), len(pa)))
+if da or db: print("display lines identical: %d of %d" % (len(da) - len(ddiff), len(da)))
+for x, y in pdiff[:60]: print("  apple", x.strip()); print("  ours ", y.strip())
 bad = 0; total = 0; same = 0
 for k in sorted(a):
     if k.startswith("!"): print(k, "apple:", a[k]); continue
