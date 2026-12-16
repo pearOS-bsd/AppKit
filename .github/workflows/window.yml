@@ -46,6 +46,16 @@ jobs:
           wc -l res/ours.txt; grep IMAGE res/ours.err; head -5 res/ours.err
       - name: Diff
         run: python3 appkit-src/tools/pixeldiff.py res/apple.txt res/ours.txt | tee res/diff.txt
+        continue-on-error: true
+      - uses: actions/checkout@v4
+        with: { repository: pearOS-bsd/CoreGraphics, ref: feature/cg-slice-geometry-bitmap, path: CoreGraphics }
+      - name: Ours on our CoreGraphics (interposed over the runner's, counted)
+        run: |
+          make -C CoreGraphics build/libpearCG_interpose.dylib 2>&1 | tail -3
+          DYLD_INSERT_LIBRARIES=$PWD/CoreGraphics/build/libpearCG_interpose.dylib res/probe_ours > res/ours-cg.txt 2> res/ours-cg.err || echo "exit $?"
+          grep -E 'IMAGE NSView|OVERRIDE' res/ours-cg.err; wc -l res/ours-cg.txt
+          python3 appkit-src/tools/pixeldiff.py res/apple.txt res/ours-cg.txt | tee res/diff-cg.txt
+        continue-on-error: true
       - uses: actions/upload-artifact@v4
         if: always()
         with:

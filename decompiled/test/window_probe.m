@@ -19,6 +19,7 @@ void NSRectFill(NSRect r); void NSRectFillUsingOperation(NSRect r, NSInteger op)
 enum { NSCompositingOperationSourceOver = 2 };
 #endif
 #import <objc/runtime.h>
+#include <dlfcn.h>
 
 enum { W = 48, H = 36 };
 static NSColor *C(CGFloat r, CGFloat g, CGFloat b, CGFloat a) { return [NSColor colorWithDeviceRed:r green:g blue:b alpha:a]; }
@@ -124,5 +125,6 @@ int main(void)
             }
         }
     }
+    { unsigned long *calls = dlsym(RTLD_DEFAULT, "pcg_calls"); fprintf(stderr, calls ? "OVERRIDE ours-loaded calls=%lu\n" : "OVERRIDE apple-only\n", calls ? *calls : 0UL); }	/* our CoreGraphics counts its calls (CoreGraphics repository) */
     return 0;
 }
