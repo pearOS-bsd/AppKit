@@ -64,14 +64,15 @@ static OpenWin *OpenWinOf(NSWindow *w, BOOL create)
 
 /* a view and its subviews into the current CGContext: the origin of the view, flipped views get a y axis that goes down */
 extern void OpenLayerPaint(NSView *v, CGContextRef cg, CGRect b);
-static void OpenDrawView(NSView *v, CGContextRef cg)
+static void OpenDrawViewIn(NSView *v, CGContextRef cg, BOOL parentDown)
 {
-    if ([v isKindOfClass:NSClassFromString(@"NSClipView")]) for (NSView *d in [v subviews]) if ([d frame].size.width <= 0 || [d frame].size.height <= 0) [d setFrame:[v bounds]];		/* a document view without a size takes the one of its clip view (as the scroll view does) */
+    if ([v isKindOfClass:NSClassFromString(@"NSClipView")]) for (NSView *d in [v subviews]) if ([d frame].size.width <= 0 || [d frame].size.height <= 0) [d setFrame:[v bounds]];		/* a document view without a size takes the one of its clip view (as the scroll view does it) */
     CGRect fr = [v frame], b = [v bounds];
+    BOOL flip = [v isFlipped] != parentDown;		/* the y axis of the context points the way the parent's does; a view that is flipped against its parent turns it over inside its frame */
     CGContextSaveGState(cg);
     CGContextTranslateCTM(cg, fr.origin.x, fr.origin.y);
     CGContextClipToRect(cg, CGRectMake(0, 0, fr.size.width, fr.size.height));
-    if ([v isFlipped]) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
+    if (flip) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
     NSGraphicsContext *gc = [NSGraphicsContext graphicsContextWithCGContext:cg flipped:[v isFlipped]];
     NSGraphicsContext *old = [NSGraphicsContext currentContext];
     [NSGraphicsContext setCurrentContext:gc];
@@ -82,10 +83,11 @@ static void OpenDrawView(NSView *v, CGContextRef cg)
     CGContextRestoreGState(cg);
     CGContextSaveGState(cg);
     CGContextTranslateCTM(cg, fr.origin.x, fr.origin.y);
-    if ([v isFlipped]) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
-    for (NSView *s in [v subviews]) OpenDrawView(s, cg);
+    if (flip) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
+    for (NSView *s in [v subviews]) OpenDrawViewIn(s, cg, [v isFlipped]);
     CGContextRestoreGState(cg);
 }
+static void OpenDrawView(NSView *v, CGContextRef cg) { OpenDrawViewIn(v, cg, NO); }
 
 /* a view and its subviews into a context the caller made (OpenDrawing.m: -displayRectIgnoringOpacity:inContext:) */
 void OpenDrawViewTree(NSView *v, CGContextRef cg) { OpenDrawView(v, cg); }

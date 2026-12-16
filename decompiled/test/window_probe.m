@@ -82,12 +82,30 @@ static void dump(const char *name, NSView *view, NSWindow *win)
     CGContextRelease(cg);
 }
 
+/* the elements of a path: type and points, so a difference in the curves that make an ellipse can be told from a difference in the rasteriser */
+static void paths(void)
+{
+    NSBezierPath *ps[4] = { [NSBezierPath bezierPathWithOvalInRect:NSMakeRect(3, 3, 24, 18)], [NSBezierPath bezierPathWithRect:NSMakeRect(1, 2, 10, 20)],
+        [NSBezierPath bezierPathWithRoundedRect:NSMakeRect(1, 2, 30, 20) xRadius:4 yRadius:5], [NSBezierPath bezierPath] };
+    [ps[3] appendBezierPathWithOvalInRect:NSMakeRect(0, 0, 10, 10)];
+    for (int i = 0; i < 4; i++) {
+        NSBezierPath *p = ps[i];
+        printf("PATH %d count %ld lineWidth %g flatness %g miter %g cap %ld join %ld rule %ld\n", i, (long)[p elementCount], [p lineWidth], [p flatness], [p miterLimit], (long)[p lineCapStyle], (long)[p lineJoinStyle], (long)[p windingRule]);
+        for (NSInteger e = 0; e < [p elementCount]; e++) {
+            NSPoint pt[3] = {{0,0},{0,0},{0,0}}; NSBezierPathElement t = [p elementAtIndex:e associatedPoints:pt];
+            printf("PATH %d el %ld type %ld %.9g,%.9g %.9g,%.9g %.9g,%.9g\n", i, (long)e, (long)t, pt[0].x, pt[0].y, pt[1].x, pt[1].y, pt[2].x, pt[2].y);
+        }
+        NSRect b = [p bounds]; printf("PATH %d bounds %g,%g %g,%g\n", i, b.origin.x, b.origin.y, b.size.width, b.size.height);
+    }
+}
+
 int main(void)
 {
     @autoreleasepool {
         [NSApplication sharedApplication];
         const char *cls[] = { "NSView", "NSWindow", "NSBezierPath", "NSColor", "NSGraphicsContext" };
         for (int i = 0; i < 5; i++) fprintf(stderr, "IMAGE %s %s\n", cls[i], class_getImageName(objc_getClass(cls[i])) ?: "?");
+        paths();
         for (int flip = 0; flip < 2; flip++) for (int s = 0; s < 4; s++) {
             NSWindow *win = [[NSWindow alloc] initWithContentRect:NSMakeRect(100, 100, W, H) styleMask:NSWindowStyleMaskBorderless backing:NSBackingStoreBuffered defer:YES];
             ProbeView *v = [[ProbeView alloc] initWithFrame:NSMakeRect(0, 0, W, H)]; v->scene = s; v->flip = flip;

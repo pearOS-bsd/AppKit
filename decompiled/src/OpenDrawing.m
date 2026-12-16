@@ -72,11 +72,12 @@ void NSRectClip(CGRect r) { CGContextRef cg = OpenCurrentCG(); if (cg) CGContext
     CGContextSetLineCap(cg, (CGLineCap)[self lineCapStyle]);
     CGContextSetLineJoin(cg, (CGLineJoin)[self lineJoinStyle]);
     CGContextSetMiterLimit(cg, [self miterLimit]);
+    CGContextSetFlatness(cg, [self flatness]);
 }
 - (void)fill
 {
     CGContextRef cg = OpenCurrentCG(); if (!cg || [self isEmpty]) return;
-    CGContextSaveGState(cg); CGContextAddPath(cg, [self CGPath]);
+    CGContextSaveGState(cg); CGContextSetFlatness(cg, [self flatness]); CGContextAddPath(cg, [self CGPath]);
     if ([self windingRule] == 1) CGContextEOFillPath(cg); else CGContextFillPath(cg);
     CGContextRestoreGState(cg);
 }
@@ -88,7 +89,7 @@ void NSRectClip(CGRect r) { CGContextRef cg = OpenCurrentCG(); if (cg) CGContext
 - (void)addClip
 {
     CGContextRef cg = OpenCurrentCG(); if (!cg) return;
-    CGContextAddPath(cg, [self CGPath]);
+    CGContextSetFlatness(cg, [self flatness]); CGContextAddPath(cg, [self CGPath]);
     if ([self windingRule] == 1) CGContextEOClip(cg); else CGContextClip(cg);
 }
 + (void)fillRect:(CGRect)r { NSRectFill(r); }

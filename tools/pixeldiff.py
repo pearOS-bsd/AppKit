@@ -11,6 +11,10 @@ def load(p):
         elif cur is not None and l: s[cur].append([int(l[i:i+8], 16) for i in range(0, len(l), 8)])
     return s
 a, b = load(sys.argv[1]), load(sys.argv[2])
+pa = [l for l in open(sys.argv[1]) if l.startswith("PATH ")]; pb = [l for l in open(sys.argv[2]) if l.startswith("PATH ")]
+pdiff = [(x, y) for x, y in zip(pa, pb) if x != y] + ([("lines apple %d" % len(pa), "ours %d" % len(pb))] if len(pa) != len(pb) else [])
+print("path lines identical: %d of %d" % (len(pa) - len(pdiff), len(pa)))
+for x, y in pdiff[:12]: print("  apple", x.strip()); print("  ours ", y.strip())
 bad = 0; total = 0; same = 0
 for k in sorted(a):
     if k.startswith("!"): print(k, "apple:", a[k]); continue
@@ -29,4 +33,4 @@ for k in sorted(a):
 for k in sorted(b):
     if k.startswith("!"): print(k, "ours:", b[k])
 print("scenes identical: %d of %d" % (same, total))
-sys.exit(1 if bad else 0)
+sys.exit(1 if bad or pdiff else 0)
