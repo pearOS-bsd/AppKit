@@ -68,9 +68,22 @@ static NSWindingRule sDefaultWindingRule = NSWindingRuleNonZero;
 + (NSBezierPath *)bezierPathWithRoundedRect:(CGRect)rect xRadius:(CGFloat)xRadius yRadius:(CGFloat)yRadius
 {
     NSBezierPath *p = [self bezierPath];
-    CGPathRef rr = CGPathCreateWithRoundedRect(rect, xRadius, yRadius, NULL);
-    CGPathAddPath(p->_path, NULL, rr);
-    CGPathRelease(rr);
+    /* Apple's elements (measured by test/window_probe.m): start at the top left after the corner, go round to the left, corners are curves with 0.55228 of the radius as control distance,
+     * then closePath and a moveTo at the start again */
+    CGFloat x0 = CGRectGetMinX(rect), y0 = CGRectGetMinY(rect), x1 = CGRectGetMaxX(rect), y1 = CGRectGetMaxY(rect);
+    CGFloat rx = xRadius > rect.size.width / 2 ? rect.size.width / 2 : xRadius, ry = yRadius > rect.size.height / 2 ? rect.size.height / 2 : yRadius;
+    if (rx <= 0 || ry <= 0) { [p appendBezierPathWithRect:rect]; return p; }
+    const CGFloat k = 0.55228;
+    CGPathMoveToPoint(p->_path, NULL, x0 + rx, y1);
+    CGPathAddCurveToPoint(p->_path, NULL, x0 + rx - rx * k, y1, x0, y1 - ry + ry * k, x0, y1 - ry);
+    CGPathAddLineToPoint(p->_path, NULL, x0, y0 + ry);
+    CGPathAddCurveToPoint(p->_path, NULL, x0, y0 + ry - ry * k, x0 + rx - rx * k, y0, x0 + rx, y0);
+    CGPathAddLineToPoint(p->_path, NULL, x1 - rx, y0);
+    CGPathAddCurveToPoint(p->_path, NULL, x1 - rx + rx * k, y0, x1, y0 + ry - ry * k, x1, y0 + ry);
+    CGPathAddLineToPoint(p->_path, NULL, x1, y1 - ry);
+    CGPathAddCurveToPoint(p->_path, NULL, x1, y1 - ry + ry * k, x1 - rx + rx * k, y1, x1 - rx, y1);
+    CGPathCloseSubpath(p->_path);
+    CGPathMoveToPoint(p->_path, NULL, x0 + rx, y1);
     return p;
 }
 
@@ -116,7 +129,19 @@ static NSWindingRule sDefaultWindingRule = NSWindingRuleNonZero;
     if (path && path->_path) CGPathAddPath(_path, NULL, path->_path);
 }
 - (void)appendBezierPathWithRect:(CGRect)rect { CGPathAddRect(_path, NULL, rect); }
-- (void)appendBezierPathWithOvalInRect:(CGRect)rect { CGPathAddEllipseInRect(_path, NULL, rect); }
+/* Apple's ellipse: a moveTo and four curves, no closePath; it starts at -45 degrees of the ellipse and runs counter-clockwise (curve control distance 4/3 tan(pi/8)) */
+- (void)appendBezierPathWithOvalInRect:(CGRect)rect
+{
+    const double kk = 0.5522847498307935, a = rect.size.width / 2, b = rect.size.height / 2, cx = rect.origin.x + a, cy = rect.origin.y + b, c45 = 0.7071067811865476;
+    CGPathMoveToPoint(_path, NULL, cx + a * c45, cy - b * c45);
+    /* t0 = -45, 45, 135, 225 degrees; the point at t is (cx + a cos t, cy + b sin t), the tangent (-a sin t, b cos t) */
+    static const double cs[5] = { 0.7071067811865476, 0.7071067811865476, -0.7071067811865476, -0.7071067811865476, 0.7071067811865476 };
+    static const double sn[5] = { -0.7071067811865476, 0.7071067811865476, 0.7071067811865476, -0.7071067811865476, -0.7071067811865476 };
+    for (int i = 0; i < 4; i++) {
+        double c0 = cs[i], s0 = sn[i], c1 = cs[i + 1], s1 = sn[i + 1];
+        CGPathAddCurveToPoint(_path, NULL, cx + a * c0 - kk * a * s0, cy + b * s0 + kk * b * c0, cx + a * c1 + kk * a * s1, cy + b * s1 - kk * b * c1, cx + a * c1, cy + b * s1);
+    }
+}
 - (void)appendBezierPathWithCGPath:(CGPathRef)cgPath { if (cgPath) CGPathAddPath(_path, NULL, cgPath); }
 
 - (void)appendBezierPathWithPoints:(const CGPoint *)points count:(NSInteger)count
@@ -158,19 +183,19 @@ static NSWindingRule sDefaultWindingRule = NSWindingRuleNonZero;
 - (CGPathRef)CGPath { return _path; }
 
 /* element walk via CGPathApply */
-struct NSBPWalk { NSInteger target; NSInteger cur; NSBezierPathElement type; CGPoint pts[3]; BOOL found; NSInteger count; };
+struct NSBPWalk { NSInteger target; NSInteger cur; NSBezierPathElement type; CGPoint pts[3]; BOOL found; NSInteger count; CGPoint start; };
 
 static void NSBPApply(void *info, const CGPathElement *e)
 {
     struct NSBPWalk *w = (struct NSBPWalk *)info;
     NSBezierPathElement type; CGPoint pts[3] = {0}; int npts = 0;
     switch (e->type) {
-        case kCGPathElementMoveToPoint:    type = NSBezierPathElementMoveTo;  pts[0] = e->points[0]; npts = 1; break;
+        case kCGPathElementMoveToPoint:    type = NSBezierPathElementMoveTo;  pts[0] = e->points[0]; npts = 1; w->start = pts[0]; break;
         case kCGPathElementAddLineToPoint: type = NSBezierPathElementLineTo;  pts[0] = e->points[0]; npts = 1; break;
         case kCGPathElementAddCurveToPoint:type = NSBezierPathElementCurveTo; pts[0] = e->points[0]; pts[1] = e->points[1]; pts[2] = e->points[2]; npts = 3; break;
         case kCGPathElementAddQuadCurveToPoint: /* promote quad to cubic-ish: AppKit stores curve */
                                            type = NSBezierPathElementCurveTo; pts[0] = e->points[0]; pts[1] = e->points[1]; npts = 2; break;
-        case kCGPathElementCloseSubpath:   type = NSBezierPathElementClosePath; npts = 0; break;
+        case kCGPathElementCloseSubpath:   type = NSBezierPathElementClosePath; pts[0] = w->start; npts = 1; break;		/* Apple fills the first point with the start of the closed subpath */
         default: return;
     }
     if (w->cur == w->target) {
