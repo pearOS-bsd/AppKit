@@ -46,6 +46,13 @@ typedef NS_ENUM(NSUInteger, NSBackingStoreType) {
 - (BOOL)makeFirstResponder:(nullable NSResponder *)responder;
 - (void)makeKeyAndOrderFront:(nullable id)sender;
 - (void)orderOut:(nullable id)sender;
+- (void)orderBack:(nullable id)sender;
+- (void)close;
+@property BOOL viewsNeedDisplay;
+- (void)displayIfNeeded;
+- (void)display;
+- (void)_openViewDidDirty;
+- (void)_openFlushPending;
 
 @end
 

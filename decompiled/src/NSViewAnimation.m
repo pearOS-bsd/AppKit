@@ -5,13 +5,7 @@
 #import "NSViewAnimation.h"
 #import <objc/message.h>
 
-NSViewAnimationKey const NSViewAnimationTargetKey     = @"NSViewAnimationTarget";
-NSViewAnimationKey const NSViewAnimationStartFrameKey = @"NSViewAnimationStartFrame";
-NSViewAnimationKey const NSViewAnimationEndFrameKey   = @"NSViewAnimationEndFrame";
-NSViewAnimationKey const NSViewAnimationEffectKey     = @"NSViewAnimationEffect";
 
-NSViewAnimationEffectName const NSViewAnimationFadeInEffect  = @"fadein";
-NSViewAnimationEffectName const NSViewAnimationFadeOutEffect = @"fadeout";
 
 @implementation NSViewAnimation
 

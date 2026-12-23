@@ -8,7 +8,7 @@
 #import "NSWindow.h"
 #import "OpenBackend.h"
 
-enum : uint64_t { NSWindowWFlagVisible = 1u << 2 };  /* _wFlags bit 2 (isVisible 0x184f1175c) */
+enum : uint64_t { NSWindowWFlagVisible = 1u << 2, NSWindowWFlagViewsNeedDisplay = 1u << 30 };  /* _wFlags bit 2 (isVisible 0x184f1175c) */
 
 @implementation NSWindow {
     NSString *_title;
@@ -74,6 +74,36 @@ enum : uint64_t { NSWindowWFlagVisible = 1u << 2 };  /* _wFlags bit 2 (isVisible
 
 - (void)makeKeyAndOrderFront:(id)sender { _wFlags |= NSWindowWFlagVisible; OpenWindowOrderFront(self); /* the window server (wsd) is reached by the open backend; key state: stage2 */ }
 - (void)orderOut:(id)sender { _wFlags &= ~NSWindowWFlagVisible; OpenWindowOrderOut(self); }
+/* a window ordered back is visible but is not the key window */
+- (void)orderBack:(id)sender { _wFlags |= NSWindowWFlagVisible; OpenWindowDisplay(self); }
+/* close: the notification, then out of the screen; a window that is released when closed is released by its owner's reference here (ARC) */
+- (void)close
+{
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"NSWindowWillCloseNotification" object:self];
+    [self orderOut:nil];
+}
+- (BOOL)viewsNeedDisplay { return (_wFlags & NSWindowWFlagViewsNeedDisplay) != 0; }
+- (void)setViewsNeedDisplay:(BOOL)flag { if (flag) _wFlags |= NSWindowWFlagViewsNeedDisplay; else _wFlags &= ~NSWindowWFlagViewsNeedDisplay; }
+/* a view of this window was invalidated: the flag stays until the window is displayed; the drawing itself happens when the run loop is next idle (as the layers of AppKit are drawn in the commit of the transaction, not by the call) */
+- (void)_openViewDidDirty { _wFlags |= NSWindowWFlagViewsNeedDisplay; OpenWindowScheduleDisplay(self); }
+- (void)displayIfNeeded { if (_wFlags & NSWindowWFlagViewsNeedDisplay) OpenWindowDisplay(self); }
+/* the drawing that the views asked for and that has not happened yet is done before a view is read back (cacheDisplayInRect: on Apple's AppKit draws the pending views first: 4 calls of drawRect: for a content view with one subview, the first time, 2 afterwards).
+ * A window that is not on the screen has a backing store too: the views are drawn into a bitmap of the size of the content. */
+- (void)_openFlushPending
+{
+    if (!(_wFlags & NSWindowWFlagViewsNeedDisplay) || !_contentView) return;
+    if (OpenWindowIsOnScreen(self)) { OpenWindowDisplay(self); return; }
+    CGRect b = [_contentView frame]; size_t pw = (size_t)ceil(b.size.width), ph = (size_t)ceil(b.size.height);
+    if (pw && ph) {
+        CGColorSpaceRef cs = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef cg = CGBitmapContextCreate(NULL, pw, ph, 8, 0, cs, (CGBitmapInfo)kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+        CGColorSpaceRelease(cs);
+        if (cg) { OpenDrawViewTree(_contentView, cg); CGContextRelease(cg); }
+    }
+    [_contentView _openClearDirtyTree]; _wFlags &= ~NSWindowWFlagViewsNeedDisplay;
+}
+- (void)display { OpenWindowDisplay(self); }
+
 /* the frame of the content in screen coordinates (origin lower left), for the open backend */
 - (CGRect)_openFrame { return _frame; }
 - (void)_openSetFrame:(CGRect)f { _frame = f; }

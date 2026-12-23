@@ -6,8 +6,6 @@
  */
 #import "NSDraggingImageComponent.h"
 
-NSDraggingImageComponentKey const NSDraggingImageComponentIconKey = @"icon";
-NSDraggingImageComponentKey const NSDraggingImageComponentLabelKey = @"label";
 
 @implementation NSDraggingImageComponent {
     NSString *_key;

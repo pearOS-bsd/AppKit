@@ -12,7 +12,6 @@
  */
 #import "NSTextTab.h"
 
-NSString * const NSTabColumnTerminatorsAttributeName = @"NSTabColumnTerminatorsAttributeName";
 
 @implementation NSTextTab {
     NSTextAlignment _alignment;    /* _flags b0-3 */

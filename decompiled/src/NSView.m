@@ -11,6 +11,7 @@
  *   _window    (@0xae8)      NSWindow *, not owning
  */
 #import "NSView.h"
+#import "NSWindow.h"
 #import <objc/runtime.h>
 
 extern void _NSAddKeyValueDependency(id object, NSString *key);
@@ -34,6 +35,8 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     CGRect _bounds;                          /* 0xad4 */
     __unsafe_unretained NSView *_superview;  /* 0xad8 */
     __unsafe_unretained NSWindow *_window;   /* 0xae8 */
+    /* display state (see OpenDisplay.m): the part of the view that needs drawing, and the rectangle of the pass that is drawing now */
+    BOOL _openNeeds;  CGRect _openDirty;  BOOL _openDrawing;  CGRect _openBeing;
 }
 
 /* -[NSView initWithFrame:]  — evidence: 0x184f0eec8 */
@@ -137,6 +140,8 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     [_subviews addObject:view];
     [view _setSuperview:self];
     [view _setWindow:_window];
+    [view _openMarkDirty:[view bounds]];		/* a view that comes into a hierarchy is drawn (AppKit: the new subview and the part of the superview under it) */
+    [self _openMarkDirty:[view frame]];
 }
 
 /* -[NSView removeFromSuperview]  — evidence: 0x184f364d8
@@ -209,6 +214,44 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     for (NSView *sub in _subviews)
         [sub _setWindow:window];
     [self viewDidMoveToWindow];
+    if (window) [self _openMarkDirty:_bounds];		/* AppKit: a view that gets a window needs display */
+}
+
+#pragma mark - Display state (measured against Apple's: decompiled/test/display_probe.m)
+
+- (BOOL)needsDisplay { return _openNeeds; }
+- (void)_openMarkDirty:(CGRect)r
+{
+    r = CGRectIntersection(r, _bounds);
+    if (CGRectIsNull(r) || CGRectIsEmpty(r)) return;
+    _openDirty = _openNeeds ? CGRectUnion(_openDirty, r) : r;
+    _openNeeds = YES;
+    NSWindow *w = _window;
+    if (!w && [self respondsToSelector:@selector(_openWindow)]) w = [self performSelector:@selector(_openWindow)];
+    if ([w respondsToSelector:@selector(_openViewDidDirty)]) [w performSelector:@selector(_openViewDidDirty)];
+}
+/* a view of a window ignores NO (every view is layer backed on macOS 26: the layer keeps its contents until it is drawn); a view without a window drops it */
+- (void)setNeedsDisplay:(BOOL)flag
+{
+    if (flag) [self _openMarkDirty:_bounds];
+    else if (!_window) _openNeeds = NO;
+}
+- (void)setNeedsDisplayInRect:(CGRect)r { [self _openMarkDirty:r]; }
+- (CGRect)_openDirtyRect { return _openNeeds ? _openDirty : CGRectNull; }
+- (BOOL)_openTreeNeeds { if (_openNeeds) return YES; for (NSView *s in _subviews) if ([s _openTreeNeeds]) return YES; return NO; }
+- (void)_openClearDirtyTree { _openNeeds = NO; for (NSView *s in _subviews) [s _openClearDirtyTree]; }
+- (void)_openSetNeedsQuiet { _openNeeds = YES; _openDirty = _bounds; }		/* the flag only, no redraw is scheduled */
+- (void)_openBeginDrawing:(CGRect)r { _openDrawing = YES; _openBeing = r; }
+- (void)_openEndDrawing { _openDrawing = NO; }
+- (BOOL)needsToDrawRect:(CGRect)r
+{
+    if (_openDrawing) return CGRectIntersectsRect(_openBeing, r);
+    return _openNeeds && CGRectIntersectsRect(_openDirty, r);
+}
+- (void)getRectsBeingDrawn:(const CGRect **)rects count:(NSInteger *)count
+{
+    if (rects) *rects = &_openBeing;
+    if (count) *count = _openDrawing ? 1 : 0;
 }
 
 /* bounds<->frame mapping for hitTest. Full affine (bounds origin/scale/flip) is

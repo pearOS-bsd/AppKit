@@ -14,7 +14,6 @@
  */
 #import "NSPasteboard.h"
 
-NSPasteboardType const NSPasteboardTypeString = @"public.utf8-plain-text";
 
 @implementation NSPasteboard {
     NSString *_name;

@@ -33,6 +33,10 @@ typedef NS_OPTIONS(NSUInteger, NSBitmapFormat) {
 @interface NSBitmapImageRep : NSImageRep
 
 - (nullable instancetype)initWithCGImage:(CGImageRef)cgImage;
+/* a raw buffer: the caller's (planes[0], not copied, not freed) or one of ours (planes NULL, zeroed, freed with the object); bytesPerRow 0 = tight, bitsPerPixel 0 = bitsPerSample * samplesPerPixel */
+- (nullable instancetype)initWithBitmapDataPlanes:(unsigned char * _Nullable * _Nullable)planes pixelsWide:(NSInteger)width pixelsHigh:(NSInteger)height bitsPerSample:(NSInteger)bps samplesPerPixel:(NSInteger)spp hasAlpha:(BOOL)alpha isPlanar:(BOOL)isPlanar colorSpaceName:(nullable NSString *)colorSpaceName bytesPerRow:(NSInteger)rBytes bitsPerPixel:(NSInteger)pBits;
+- (nullable instancetype)initWithBitmapDataPlanes:(unsigned char * _Nullable * _Nullable)planes pixelsWide:(NSInteger)width pixelsHigh:(NSInteger)height bitsPerSample:(NSInteger)bps samplesPerPixel:(NSInteger)spp hasAlpha:(BOOL)alpha isPlanar:(BOOL)isPlanar colorSpaceName:(nullable NSString *)colorSpaceName bitmapFormat:(NSBitmapFormat)bitmapFormat bytesPerRow:(NSInteger)rBytes bitsPerPixel:(NSInteger)pBits;
+@property (readonly, nullable) unsigned char *bitmapData;
 
 @property (readonly) CGImageRef CGImage;
 @property (readonly) NSInteger bitsPerPixel;
