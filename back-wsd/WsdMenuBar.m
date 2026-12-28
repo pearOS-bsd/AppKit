@@ -66,7 +66,7 @@ void WsdDrawBarItem(NSMenuItemCell *cell, NSRect f, BOOL highlighted)
 /* About This Mac: the window of the real one, from its accessibility tree (280 x 503 with the title bar; the picture 194 x 194 at (43, 29), the name 20 pt bold centred, the model year below, the six rows
  * with their labels right-aligned to x 120 and values from x 128 on a pitch of 16 from y 293, "More Info…" 94 x 26 at (93, 391), "Regulatory Certification" 131 x 16 at (75, 429), the copyright 169 x 30 at (56, 444)).
  * The values are this machine's: the model from the firmware's product name, the chip from hw.model, the memory from hw.physmem, the serial number from the firmware, the system from SystemVersion.plist. Standard AppKit controls. */
-static NSString *KenvValue(NSString *k) { FILE *f = popen([[NSString stringWithFormat: @"kenv -q %@ 2>/dev/null", k] UTF8String], "r"); if (!f) return @""; char b[256] = { 0 }; if (fgets(b, sizeof b, f)) { size_t n = strlen(b); while (n && (b[n - 1] == '\n' || b[n - 1] == ' ')) b[--n] = 0; } pclose(f); return @(b); }
+static NSString *KenvValue(NSString *k) { FILE *f = popen([[NSString stringWithFormat: @"/usr/libexec/pearos/bsd/kenv -q %@ 2>/dev/null", k] UTF8String], "r"); if (!f) return @""; char b[256] = { 0 }; if (fgets(b, sizeof b, f)) { size_t n = strlen(b); while (n && (b[n - 1] == '\n' || b[n - 1] == ' ')) b[--n] = 0; } pclose(f); return @(b); }
 static NSString *SysctlString(const char *name) { char b[256] = { 0 }; size_t n = sizeof b - 1; if (sysctlbyname(name, b, &n, NULL, 0) != 0) return @""; return @(b); }
 @interface WsdLaptopView : NSView @end
 @implementation WsdLaptopView
@@ -124,19 +124,19 @@ static BOOL Confirm(NSString *msg, NSString *info, NSString *button)
 - (void)openAppStore:(id)s { for (NSString *a in @[ @"/System/Applications/App Store.app", @"/Applications/App Store.app" ]) if ([[NSFileManager defaultManager] fileExistsAtPath: a]) { [[NSWorkspace sharedWorkspace] launchApplication: a]; return; } NSBeep(); }
 - (void)clearRecents:(id)s { [[NSDocumentController sharedDocumentController] clearRecentDocuments: nil]; }
 - (void)forceQuit:(id)s { [[NSDistributedNotificationCenter defaultCenter] postNotificationName: @"com.wsbsd.forcequit.show" object: nil userInfo: nil deliverImmediately: YES]; }       /* the Force Quit Applications window of the top bar */
-- (void)sleepNow:(id)s { Launch(@"/usr/sbin/acpiconf", @[ @"-s", @"3" ]); }
-- (void)restart:(id)s { if (Confirm(@"Are you sure you want to restart your computer now?", @"If you do nothing, your computer will restart automatically in 1 minute.", @"Restart")) Launch(@"/sbin/shutdown", @[ @"-r", @"now" ]); }
-- (void)shutDown:(id)s { if (Confirm(@"Are you sure you want to shut down your computer now?", @"If you do nothing, your computer will shut down automatically in 1 minute.", @"Shut Down")) Launch(@"/sbin/shutdown", @[ @"-p", @"now" ]); }
+- (void)sleepNow:(id)s { Launch(@"/usr/libexec/pearos/bsd/acpiconf", @[ @"-s", @"3" ]); }
+- (void)restart:(id)s { if (Confirm(@"Are you sure you want to restart your computer now?", @"If you do nothing, your computer will restart automatically in 1 minute.", @"Restart")) Launch(@"/usr/libexec/pearos/bsd/shutdown", @[ @"-r", @"now" ]); }
+- (void)shutDown:(id)s { if (Confirm(@"Are you sure you want to shut down your computer now?", @"If you do nothing, your computer will shut down automatically in 1 minute.", @"Shut Down")) Launch(@"/usr/libexec/pearos/bsd/shutdown", @[ @"-p", @"now" ]); }
 - (void)lockScreen:(id)s       /* the login window over the running session, "after the first unlock": the account's password unlocks */
 {
 	if ([[NSFileManager defaultManager] fileExistsAtPath: @"/var/run/wsbsd/console"]) { [[NSData data] writeToFile: [NSString stringWithFormat: @"/var/run/wsbsd/lock.%u", (unsigned)getuid()] atomically: NO]; return; }       /* the session script (root, as loginwindow is on the Mac) shows the login window over this session */
 	NSString *lw = @"/System/Library/CoreServices/loginwindow.app/Contents/MacOS/loginwindow", *dyld = @"/usr/lib/dyld";
 	if (![[NSFileManager defaultManager] isExecutableFileAtPath: lw]) lw = @"/usr/local/bin/loginwindow-gnustep"; if (![[NSFileManager defaultManager] isExecutableFileAtPath: lw]) { NSBeep(); return; }
-	if (system("pgrep -x loginwindow >/dev/null 2>&1") == 0) return;       /* already locked */
+	if (system("/usr/libexec/pearos/bsd/pgrep -x loginwindow >/dev/null 2>&1") == 0) return;       /* already locked */
 	NSTask *t = [[NSTask alloc] init]; if ([[NSFileManager defaultManager] isExecutableFileAtPath: dyld] && [lw hasPrefix: @"/System"]) { [t setLaunchPath: dyld]; [t setArguments: @[ lw, @"--lock", NSUserName() ]]; } else { [t setLaunchPath: lw]; [t setArguments: @[ @"--lock", NSUserName() ]]; }
 	@try { [t launch]; } @catch (NSException *e) { NSBeep(); }
 }
-- (void)logOut:(id)s { if (Confirm([NSString stringWithFormat: @"Are you sure you want to quit all applications and log out %@ now?", WsdFullName()], @"If you do nothing, you will be logged out automatically in 1 minute.", @"Log Out")) Launch(@"/usr/bin/pkill", @[ @"-TERM", @"-u", [NSString stringWithFormat: @"%u", (unsigned)getuid()], @"-f", @"libexec/launchd" ]); }       /* the session ends (launchd stops its jobs, the rc script then kills what the account still runs) and the login window comes back */
+- (void)logOut:(id)s { if (Confirm([NSString stringWithFormat: @"Are you sure you want to quit all applications and log out %@ now?", WsdFullName()], @"If you do nothing, you will be logged out automatically in 1 minute.", @"Log Out")) Launch(@"/usr/libexec/pearos/bsd/pkill", @[ @"-TERM", @"-u", [NSString stringWithFormat: @"%u", (unsigned)getuid()], @"-f", @"libexec/launchd" ]); }       /* the session ends (launchd stops its jobs, the rc script then kills what the account still runs) and the login window comes back */
 - (NSMenu *)menu
 {
 	NSMenu *m = [[NSMenu alloc] initWithTitle: @"pear"]; if ([m respondsToSelector: @selector(setMinimumWidth:)]) ((void (*)(id, SEL, double))objc_msgSend)(m, @selector(setMinimumWidth:), 312.0);
