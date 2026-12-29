@@ -332,9 +332,7 @@ void OpenRunLoop(void)
     NSNotification *n = [NSNotification notificationWithName:@"NSApplicationWillFinishLaunchingNotification" object:self];
     [nc postNotification:n];
     if ([d respondsToSelector:@selector(applicationWillFinishLaunching:)]) [d applicationWillFinishLaunching:n];
-    n = [NSNotification notificationWithName:@"NSApplicationDidFinishLaunchingNotification" object:self];
-    if ([d respondsToSelector:@selector(applicationDidFinishLaunching:)]) [d applicationDidFinishLaunching:n];
-    [nc postNotification:n];
+    /* the documents of the launch (opened files or the untitled one) come before applicationDidFinishLaunching: */
     id dc = NSClassFromString(@"NSDocumentController");
     if (dc && [[[NSBundle mainBundle] objectForInfoDictionaryKey:@"CFBundleDocumentTypes"] count]) {		/* a document-based program opens an untitled document at launch */
         id sdc = [dc performSelector:@selector(sharedDocumentController)];
@@ -350,6 +348,9 @@ void OpenRunLoop(void)
         }
         if (should && ![[sdc performSelector:@selector(documents)] count]) { NSError *err = nil; ((id(*)(id, SEL, BOOL, NSError **))objc_msgSend)(sdc, @selector(openUntitledDocumentAndDisplay:error:), YES, &err); }
     }
+    n = [NSNotification notificationWithName:@"NSApplicationDidFinishLaunchingNotification" object:self];
+    if ([d respondsToSelector:@selector(applicationDidFinishLaunching:)]) [d applicationDidFinishLaunching:n];
+    [nc postNotification:n];
     OpenMenuBarShow();
     OpenRunLoop();
 }
