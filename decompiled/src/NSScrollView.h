@@ -17,6 +17,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property BOOL hasVerticalScroller;
 @property BOOL hasHorizontalScroller;
 @property NSBorderType borderType;
+@property (readonly) CGSize contentSize;
+@property BOOL hasVerticalRuler;
+@property BOOL hasHorizontalRuler;
 @end
 
 NS_ASSUME_NONNULL_END

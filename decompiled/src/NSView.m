@@ -37,6 +37,10 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     __unsafe_unretained NSWindow *_window;   /* 0xae8 */
     /* display state (see OpenDisplay.m): the part of the view that needs drawing, and the rectangle of the pass that is drawing now */
     BOOL _openNeeds;  CGRect _openDirty;  BOOL _openDrawing;  CGRect _openBeing;
+    NSUInteger _autoresizingMask;
+    BOOL _noAutoresizeSubviews;
+    NSString *_identifier;
+    CGRect _exactFrame, _givenFrame;    /* autoresizing: the frame before rounding, and the rounded one it produced */
     __weak NSView *_nextKeyView;
     __weak NSView *_previousKeyView;
 }
@@ -88,7 +92,52 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     /* an unscaled view (bounds size = frame size) keeps its scale: the bounds follow the frame (as AppKit does) */
     if (_bounds.size.width == _frame.size.width && _bounds.size.height == _frame.size.height)
         _bounds.size = frameRect.size;
+    CGSize old = _frame.size;
     _frame = frameRect;
+    if (!CGSizeEqualToSize(old, frameRect.size)) [self resizeSubviewsWithOldSize:old];
+}
+- (void)setFrameSize:(CGSize)size { [self setFrame:CGRectMake(_frame.origin.x, _frame.origin.y, size.width, size.height)]; }
+- (void)setFrameOrigin:(CGPoint)origin { [self setFrame:CGRectMake(origin.x, origin.y, _frame.size.width, _frame.size.height)]; }
+
+- (NSUInteger)autoresizingMask { return _autoresizingMask; }
+- (void)setAutoresizingMask:(NSUInteger)mask { _autoresizingMask = mask; }
+- (BOOL)autoresizesSubviews { return !_noAutoresizeSubviews; }
+- (void)setAutoresizesSubviews:(BOOL)flag { _noAutoresizeSubviews = !flag; }
+- (NSString *)identifier { return _identifier; }
+- (void)setIdentifier:(NSString *)identifier { _identifier = [identifier copy]; }
+
+- (void)resizeSubviewsWithOldSize:(CGSize)oldSize
+{
+    if (_noAutoresizeSubviews) return;
+    for (NSView *v in [_subviews copy]) [v resizeWithOldSuperviewSize:oldSize];
+}
+
+/* one axis: the change of the superview's size is shared by the flexible parts (the margin before, the size, the margin after)
+ * in proportion to what they measure; when they are all 0, equally */
+static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSuper, BOOL before, BOOL size, BOOL after)
+{
+    int n = before + size + after; CGFloat delta = newSuper - oldSuper;
+    if (!n || delta == 0) return;
+    CGFloat total = (before ? *pos : 0) + (size ? *len : 0) + (after ? oldSuper - *pos - *len : 0);
+    CGFloat a = before ? (total ? delta * *pos / total : delta / n) : 0;
+    CGFloat b = size ? (total ? delta * *len / total : delta / n) : 0;
+    *pos += a; *len += b;
+}
+- (void)resizeWithOldSuperviewSize:(CGSize)oldSize
+{
+    NSUInteger m = _autoresizingMask;
+    if (!(m & 0x3f) || !_superview) return;
+    CGSize s = _superview->_frame.size;
+    CGRect e = CGRectEqualToRect(_frame, _givenFrame) ? _exactFrame : _frame;
+    Resize(&e.origin.x, &e.size.width, oldSize.width, s.width, (m & 1) != 0, (m & 2) != 0, (m & 4) != 0);
+    Resize(&e.origin.y, &e.size.height, oldSize.height, s.height, (m & 8) != 0, (m & 16) != 0, (m & 32) != 0);
+    /* whole points: both edges go down to the pixel */
+    CGFloat x = floor(e.origin.x + 1e-6), y = floor(e.origin.y + 1e-6);
+    CGRect r = CGRectMake(x, y, floor(CGRectGetMaxX(e) + 1e-6) - x, floor(CGRectGetMaxY(e) + 1e-6) - y);
+    if (!(m & 3)) r.size.width = e.size.width;
+    if (!(m & 24)) r.size.height = e.size.height;
+    [self setFrame:r];
+    _exactFrame = e; _givenFrame = _frame;
 }
 
 - (void)setBounds:(CGRect)boundsRect   /* evidence: 0x184f1... setBounds: (stage2 internals) */

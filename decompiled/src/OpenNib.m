@@ -119,6 +119,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         if (![k isSubclassOfClass:[NSView class]]) { r = k ? [[k alloc] init] : nil; cache[key] = r ?: [NSNull null]; return r; }			/* a class swapper can stand for a cell or another object that is no view */
         id frameStr = [self get:@"NSFrame" of:i]; CGRect f = frameStr ? ParseRect(frameStr) : CGRectMake(0, 0, ParseSize([self get:@"NSFrameSize" of:i]).width, ParseSize([self get:@"NSFrameSize" of:i]).height);
         NSView *v = [[k alloc] initWithFrame:f]; cache[key] = v; r = v;
+        { NSUInteger vf = [[self raw:@"NSvFlags" of:i] respondsToSelector:@selector(unsignedIntegerValue)] ? [[self raw:@"NSvFlags" of:i] unsignedIntegerValue] : 0; if (vf & 0x3f) [v setAutoresizingMask:vf & 0x3f]; }
         for (id sv in [self get:@"NSSubviews" of:i] ?: @[]) {
             if (![sv isKindOfClass:[NSView class]]) continue;
             if ([v isKindOfClass:[NSScrollView class]] && [sv isKindOfClass:NSClassFromString(@"NSClipView")]) { NSView *dv = [[sv subviews] firstObject]; if (dv) { [dv removeFromSuperview]; [(NSScrollView *)v setDocumentView:dv]; } continue; }		/* the scroll view has its own clip view */

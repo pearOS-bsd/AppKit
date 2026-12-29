@@ -63,6 +63,17 @@
     [_items insertObject:newItem atIndex:(NSUInteger)index];
 }
 
+/* a NULL action stands for any action of that target (test/layout_probe.m) */
+- (NSInteger)indexOfItemWithTarget:(id)target andAction:(SEL)action
+{
+    NSInteger i = 0;
+    for (NSMenuItem *it in [self itemArray]) {
+        if (it.target == target && (!action || it.action == action)) return i;
+        i++;
+    }
+    return -1;
+}
+
 /* -[NSMenu indexOfItem:] 0x184ef1ce0  (-1 when absent, matching the binary). */
 - (NSInteger)indexOfItem:(NSMenuItem *)item
 {

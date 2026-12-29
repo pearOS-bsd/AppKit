@@ -106,3 +106,13 @@ enum : uint64_t {
 - (BOOL)isSeparatorItem { return _separator; }
 
 @end
+
+/* properties that only keep their value here: a section header is not drawn differently yet */
+#import <objc/runtime.h>
+static const char kSectionHeader, kIdentifier;
+@implementation NSMenuItem (OpenProperties)
+- (BOOL)isSectionHeader { return [objc_getAssociatedObject(self, &kSectionHeader) boolValue]; }
+- (void)setSectionHeader:(BOOL)v { objc_setAssociatedObject(self, &kSectionHeader, @(v), OBJC_ASSOCIATION_RETAIN); }
+- (NSString *)identifier { return objc_getAssociatedObject(self, &kIdentifier); }
+- (void)setIdentifier:(NSString *)v { objc_setAssociatedObject(self, &kIdentifier, v, OBJC_ASSOCIATION_COPY); }
+@end

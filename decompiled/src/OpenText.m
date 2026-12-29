@@ -320,3 +320,12 @@ static id OpenWrapper(NSString *path)
 - (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)data { [self _openReplace:range data:data type:@"NSRTF"]; }
 - (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)data { [self _openReplace:range data:data type:@"NSRTFD"]; }
 @end
+
+/* ---- the size limits of a text view: they start at the frame it is made with (test/layout_probe.m) ---- */
+static const char kMinSize, kMaxSize;
+@implementation NSTextView (OpenSizes)
+- (CGSize)minSize { NSValue *v = objc_getAssociatedObject(self, &kMinSize); CGSize s = [self frame].size; if (v) [v getValue:&s]; return s; }
+- (void)setMinSize:(CGSize)s { objc_setAssociatedObject(self, &kMinSize, [NSValue valueWithBytes:&s objCType:@encode(CGSize)], OBJC_ASSOCIATION_RETAIN); }
+- (CGSize)maxSize { NSValue *v = objc_getAssociatedObject(self, &kMaxSize); CGSize s = [self frame].size; if (v) [v getValue:&s]; return s; }
+- (void)setMaxSize:(CGSize)s { objc_setAssociatedObject(self, &kMaxSize, [NSValue valueWithBytes:&s objCType:@encode(CGSize)], OBJC_ASSOCIATION_RETAIN); }
+@end

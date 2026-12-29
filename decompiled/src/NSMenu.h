@@ -28,6 +28,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (NSMenuItem *)itemAtIndex:(NSInteger)index;
 - (NSInteger)indexOfItem:(NSMenuItem *)item;
+- (NSInteger)indexOfItemWithTarget:(nullable id)target andAction:(nullable SEL)action;
 - (nullable NSMenuItem *)itemWithTitle:(NSString *)title;
 - (nullable NSMenuItem *)itemWithTag:(NSInteger)tag;
 

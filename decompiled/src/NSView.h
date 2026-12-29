@@ -68,6 +68,13 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)_openBeginDrawing:(CGRect)r;
 - (void)_openEndDrawing;
 - (CGRect)_openDirtyRect;
+@property NSUInteger autoresizingMask;
+@property BOOL autoresizesSubviews;
+@property (nullable, copy) NSString *identifier;
+- (void)setFrameSize:(CGSize)size;
+- (void)setFrameOrigin:(CGPoint)origin;
+- (void)resizeSubviewsWithOldSize:(CGSize)oldSize;
+- (void)resizeWithOldSuperviewSize:(CGSize)oldSize;
 @property (nullable, weak) NSView *nextKeyView;
 @property (nullable, readonly) NSView *previousKeyView;
 @property (nullable, readonly) NSView *nextValidKeyView;

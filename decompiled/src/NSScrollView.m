@@ -12,6 +12,8 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
     uint32_t _sFlags;           /* 0x898 (borderType bits 25-26) */
     BOOL _hasVerticalScroller;  /* shipping: packed in _sFlags (stage2) */
     BOOL _hasHorizontalScroller;
+    BOOL _hasVerticalRuler, _hasHorizontalRuler;
+    NSInteger _scrollerStyle;
 }
 
 - (instancetype)initWithFrame:(CGRect)frameRect
@@ -38,6 +40,23 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
 - (NSView *)documentView { return _contentView.documentView; }
 - (void)setDocumentView:(NSView *)documentView { _contentView.documentView = documentView; }
 
+/* the border takes 1 point a side (line, bezel), 2 (groove); overlay scrollers lie over the content (test/layout_probe.m) */
+- (CGFloat)_openBorderWidth { NSUInteger b = (NSUInteger)[self borderType]; return b == 0 ? 0 : b == 3 ? 2 : 1; }
+- (void)_openTile
+{
+    CGFloat b = [self _openBorderWidth]; CGSize s = [self frame].size;
+    [_contentView setFrame:CGRectMake(b, b, MAX(s.width - 2 * b, 0), MAX(s.height - 2 * b, 0))];
+}
+- (CGSize)contentSize { CGFloat b = [self _openBorderWidth]; CGSize s = [self frame].size; return CGSizeMake(MAX(s.width - 2 * b, 0), MAX(s.height - 2 * b, 0)); }
+- (void)resizeSubviewsWithOldSize:(CGSize)oldSize { [self _openTile]; }
+/* only the value is kept: the scrollers are drawn as overlay ones */
+- (NSInteger)scrollerStyle { return _scrollerStyle; }
+- (void)setScrollerStyle:(NSInteger)v { _scrollerStyle = v; }
+- (BOOL)hasVerticalRuler { return _hasVerticalRuler; }
+- (void)setHasVerticalRuler:(BOOL)v { _hasVerticalRuler = v; }
+- (BOOL)hasHorizontalRuler { return _hasHorizontalRuler; }
+- (void)setHasHorizontalRuler:(BOOL)v { _hasHorizontalRuler = v; }
+
 - (BOOL)hasVerticalScroller { return _hasVerticalScroller; }
 - (void)setHasVerticalScroller:(BOOL)v { _hasVerticalScroller = v; }
 - (BOOL)hasHorizontalScroller { return _hasHorizontalScroller; }
@@ -48,6 +67,7 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
 - (void)setBorderType:(NSBorderType)borderType
 {
     _sFlags = (_sFlags & ~NSScrollViewBorderMask) | (((uint32_t)borderType << NSScrollViewBorderShift) & NSScrollViewBorderMask);
+    [self _openTile];
 }
 
 @end
