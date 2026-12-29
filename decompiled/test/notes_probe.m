@@ -97,6 +97,17 @@ static void rtfd(void)
     printf("write empty %d files %lu\n", [e writeRTFDToFile:empty atomically:NO],
         (unsigned long)[[[NSFileManager defaultManager] contentsOfDirectoryAtPath:empty error:NULL] count]);
     [[NSFileManager defaultManager] removeItemAtPath:empty error:NULL];
+    for (int rich = 0; rich < 2; rich++) {
+        NSTextView *m = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
+        m.richText = rich;
+        m.string = @"ab";
+        m.font = [NSFont fontWithName:@"Menlo-Regular" size:11];
+        m.selectedRange = NSMakeRange(1, 0);
+        m.selectedRange = NSMakeRange(2, 0);
+        [m insertText:@"c" replacementRange:NSMakeRange(NSNotFound, 0)];
+        NSFont *mf = [m.textStorage attribute:NSFontAttributeName atIndex:2 effectiveRange:NULL];
+        printf("typed %s font %s %g of the view %s\n", m.string.UTF8String, mf.fontName.UTF8String, mf.pointSize, m.font.fontName.UTF8String);
+    }
     NSTextView *u = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 200, 100)];
     u.richText = YES;
     u.string = @"old";

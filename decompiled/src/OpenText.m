@@ -222,10 +222,38 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
     OpenTV *o = TV(self); NSUInteger i = [self _openIndexAt:[self _openLocal:e]], a = o->anchor;
     o->sel = NSMakeRange(MIN(a, i), MAX(a, i) - MIN(a, i)); [self display];
 }
+/* -setFont: of a text view changes the whole text, and what is typed after (test/notes_probe.m) */
+- (void)setFont:(NSFont *)font
+{
+    [super setFont:font];
+    OpenTV *o = TV(self);
+    if (!font) return;
+    if (Len(o)) ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), NSFontAttributeName, font, NSMakeRange(0, Len(o)));
+    if (o->typing) { NSMutableDictionary *t = [o->typing mutableCopy]; t[NSFontAttributeName] = font; o->typing = t; }
+    [self setNeedsDisplay:YES];
+}
+- (void)insertText:(id)string replacementRange:(NSRange)range
+{
+    OpenTV *o = TV(self);
+    if (range.location != NSNotFound) o->sel = range;
+    [self _openReplace:[string isKindOfClass:[NSAttributedString class]] ? [string string] : string];
+}
+/* typed text takes the attributes of the selection's first character, or of the character before the caret (test/notes_probe.m) */
+- (NSDictionary *)_openInsertAttributes
+{
+    OpenTV *o = TV(self);
+    if (o->typing) return o->typing;
+    if (!Len(o)) {
+        if (![self font]) return AttrsFor(self);
+        NSMutableDictionary *t = [AttrsFor(self) mutableCopy]; t[NSFontAttributeName] = [self font]; return t;
+    }
+    NSUInteger i = o->sel.length || !o->sel.location ? o->sel.location : o->sel.location - 1;
+    return ((id(*)(id, SEL, NSUInteger, NSRange *))objc_msgSend)(o->ts, SEL_("attributesAtIndex:effectiveRange:"), MIN(i, Len(o) - 1), NULL);
+}
 - (void)_openReplace:(NSString *)s
 {
     OpenTV *o = TV(self);
-    id as = ((id(*)(id, SEL, id, id))objc_msgSend)(((ID0)objc_msgSend)((id)objc_getClass("NSAttributedString"), SEL_("alloc")), SEL_("initWithString:attributes:"), s, AttrsFor(self));
+    id as = ((id(*)(id, SEL, id, id))objc_msgSend)(((ID0)objc_msgSend)((id)objc_getClass("NSAttributedString"), SEL_("alloc")), SEL_("initWithString:attributes:"), s, [self _openInsertAttributes]);
     ((void(*)(id, SEL, NSRange, id))objc_msgSend)(o->ts, SEL_("replaceCharactersInRange:withAttributedString:"), o->sel, as);
     o->sel = NSMakeRange(o->sel.location + [s length], 0); o->anchor = o->sel.location;
     [[NSNotificationCenter defaultCenter] postNotificationName:@"NSTextDidChangeNotification" object:self];
