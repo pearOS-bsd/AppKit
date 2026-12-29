@@ -52,6 +52,9 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
 /* only the value is kept: the scrollers are drawn as overlay ones */
 - (NSInteger)scrollerStyle { return _scrollerStyle; }
 - (void)setScrollerStyle:(NSInteger)v { _scrollerStyle = v; }
+/* no scroller objects yet (test/layout_probe.m: a scroll view made in code without scrollers has none either) */
+- (id)verticalScroller { return nil; }
+- (id)horizontalScroller { return nil; }
 - (BOOL)hasVerticalRuler { return _hasVerticalRuler; }
 - (void)setHasVerticalRuler:(BOOL)v { _hasVerticalRuler = v; }
 - (BOOL)hasHorizontalRuler { return _hasHorizontalRuler; }

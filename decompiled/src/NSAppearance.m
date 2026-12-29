@@ -49,6 +49,7 @@ static NSAppearance *sCurrentDrawingAppearance = nil;
 + (NSAppearance *)currentDrawingAppearance { return sCurrentDrawingAppearance; }
 + (void)setCurrentDrawingAppearance:(NSAppearance *)a { sCurrentDrawingAppearance = a; }
 + (NSAppearance *)currentAppearance { return sCurrentDrawingAppearance; }
++ (void)setCurrentAppearance:(NSAppearance *)appearance { sCurrentDrawingAppearance = appearance; }
 
 - (NSAppearanceName)name { return _name; }
 - (BOOL)allowsVibrancy { return _allowsVibrancy; }
