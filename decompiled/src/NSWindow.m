@@ -17,6 +17,8 @@ enum : uint64_t { NSWindowWFlagVisible = 1u << 2, NSWindowWFlagViewsNeedDisplay 
     NSView *_contentView;                   /* 0xc2c */
     __weak id _delegate;                    /* 0xc48 */
     __weak NSResponder *_firstResponder;
+    __weak NSView *_initialFirstResponder;
+    BOOL _manualKeyViewLoop;
     CGRect _frame;
 }
 
@@ -72,7 +74,42 @@ enum : uint64_t { NSWindowWFlagVisible = 1u << 2, NSWindowWFlagViewsNeedDisplay 
 /* -[NSWindow isVisible] 0x184f1175c (_wFlags bit 2). */
 - (BOOL)isVisible { return (_wFlags & NSWindowWFlagVisible) != 0; }
 
-- (void)makeKeyAndOrderFront:(id)sender { _wFlags |= NSWindowWFlagVisible; OpenWindowOrderFront(self); /* the window server (wsd) is reached by the open backend; key state: stage2 */ }
+- (void)makeKeyAndOrderFront:(id)sender { _wFlags |= NSWindowWFlagVisible; [self _openUseInitialFirstResponder]; OpenWindowOrderFront(self); /* the window server (wsd) is reached by the open backend; key state: stage2 */ }
+- (BOOL)autorecalculatesKeyViewLoop { return !_manualKeyViewLoop; }
+- (void)setAutorecalculatesKeyViewLoop:(BOOL)flag { _manualKeyViewLoop = !flag; }
+- (NSView *)initialFirstResponder { return _initialFirstResponder; }
+- (void)setInitialFirstResponder:(NSView *)view { _initialFirstResponder = view; }
+/* the initial first responder becomes the first responder when the window is ordered front, not before */
+- (void)_openUseInitialFirstResponder
+{
+    NSView *v = _initialFirstResponder;
+    if (v && [self firstResponder] == (NSResponder *)self) [self makeFirstResponder:v];
+}
+- (void)selectNextKeyView:(id)sender
+{
+    NSResponder *r = [self firstResponder];
+    NSView *next = [r isKindOfClass:[NSView class]] ? [(NSView *)r nextValidKeyView] : _initialFirstResponder;
+    if (next) [self makeFirstResponder:next];
+}
+- (void)selectPreviousKeyView:(id)sender
+{
+    NSResponder *r = [self firstResponder];
+    NSView *previous = [r isKindOfClass:[NSView class]] ? [(NSView *)r previousValidKeyView] : _initialFirstResponder;
+    if (previous) [self makeFirstResponder:previous];
+}
+- (void)setFrameTopLeftPoint:(CGPoint)p
+{
+    _frame.origin = CGPointMake(p.x, p.y - _frame.size.height);
+    OpenWindowMoved(self);
+}
+/* {0, 0}: the window stays, the answer is its own top left corner moved by the step; another point: the window's top left
+ * corner goes there first.  The step is 29 points right and down (measured).  Points past the screen's edges: not measured. */
+- (CGPoint)cascadeTopLeftFromPoint:(CGPoint)p
+{
+    if (p.x == 0 && p.y == 0) p = CGPointMake(CGRectGetMinX(_frame), CGRectGetMaxY(_frame));
+    else [self setFrameTopLeftPoint:p];
+    return CGPointMake(p.x + 29, p.y - 29);
+}
 - (void)orderOut:(id)sender { _wFlags &= ~NSWindowWFlagVisible; OpenWindowOrderOut(self); }
 /* a window ordered back is visible but is not the key window */
 - (void)orderBack:(id)sender { _wFlags |= NSWindowWFlagVisible; OpenWindowDisplay(self); }

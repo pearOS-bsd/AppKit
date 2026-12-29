@@ -180,6 +180,13 @@ void OpenWindowOrderFront(NSWindow *w)
     ws_win_set_key(sConn, &o->win); sKeyWindow = w; OpenMenuBarUpdate();
 }
 
+void OpenWindowMoved(NSWindow *w)
+{
+    OpenWin *o = OpenWinOf(w, NO); if (!o) return;
+    CGRect f = [w _openFrame];
+    ws_win_move(sConn, &o->win, (int)f.origin.x, sScreenH - (int)(f.origin.y + f.size.height) - o->tb);
+}
+
 void OpenWindowOrderOut(NSWindow *w)
 {
     OpenWin *o = OpenWinOf(w, NO);

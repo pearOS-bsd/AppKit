@@ -37,6 +37,8 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     __unsafe_unretained NSWindow *_window;   /* 0xae8 */
     /* display state (see OpenDisplay.m): the part of the view that needs drawing, and the rectangle of the pass that is drawing now */
     BOOL _openNeeds;  CGRect _openDirty;  BOOL _openDrawing;  CGRect _openBeing;
+    __weak NSView *_nextKeyView;
+    __weak NSView *_previousKeyView;
 }
 
 /* -[NSView initWithFrame:]  — evidence: 0x184f0eec8 */
@@ -101,6 +103,29 @@ enum { NSViewVFlagInitialised = 0x00800000u };
 }
 
 #pragma mark - Hierarchy
+
+- (NSView *)nextKeyView { return _nextKeyView; }
+- (NSView *)previousKeyView { return _previousKeyView; }
+- (void)setNextKeyView:(NSView *)next
+{
+    NSView *old = _nextKeyView;
+    if (old && old->_previousKeyView == self) old->_previousKeyView = nil;
+    _nextKeyView = next;
+    if (next) next->_previousKeyView = self;
+}
+- (BOOL)canBecomeKeyView { return [self acceptsFirstResponder]; }
+- (NSView *)nextValidKeyView
+{
+    NSView *v = _nextKeyView;
+    for (int n = 0; v && n < 10000; n++, v = v->_nextKeyView) if ([v canBecomeKeyView]) return v;
+    return nil;
+}
+- (NSView *)previousValidKeyView
+{
+    NSView *v = _previousKeyView;
+    for (int n = 0; v && n < 10000; n++, v = v->_previousKeyView) if ([v canBecomeKeyView]) return v;
+    return nil;
+}
 
 /* -[NSView superview]  — evidence: 0x184f0fd44  (KVO dep, return _superview) */
 - (NSView *)superview

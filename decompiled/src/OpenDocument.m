@@ -2,6 +2,7 @@
 #import <objc/message.h>
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
+#import "OpenBackend.h"
 #import "NSWindow.h"
 #import "NSView.h"
 #import "NSApplication.h"
@@ -130,9 +131,9 @@ static char kUM;
 @interface NSWindow (OpenGeom) - (CGRect)_openFrame; - (void)_openSetFrame:(CGRect)f; @end
 @implementation NSWindow (OpenGeometry)
 - (CGRect)frame { return [self _openFrame]; }
-- (void)setFrame:(CGRect)f display:(BOOL)d { if (f.size.width > 1 && f.size.height > 1) [self _openSetFrame:f]; }
+- (void)setFrame:(CGRect)f display:(BOOL)d { if (f.size.width > 1 && f.size.height > 1) { [self _openSetFrame:f]; OpenWindowMoved(self); } }
 - (void)setFrame:(CGRect)f display:(BOOL)d animate:(BOOL)a { [self setFrame:f display:d]; }
-- (void)setFrameOrigin:(CGPoint)p { CGRect f = [self _openFrame]; f.origin = p; [self _openSetFrame:f]; }
+- (void)setFrameOrigin:(CGPoint)p { CGRect f = [self _openFrame]; f.origin = p; [self _openSetFrame:f]; OpenWindowMoved(self); }
 - (void)setContentSize:(CGSize)s { if (s.width <= 1 || s.height <= 1) return; CGRect f = [self _openFrame]; f.size = s; [self _openSetFrame:f]; }
 - (CGRect)frameRectForContentRect:(CGRect)c { return c; }
 - (CGRect)contentRectForFrameRect:(CGRect)f { return f; }
@@ -169,6 +170,26 @@ static char kUM;
     [self orderOut:nil];
     id app = NSApp; BOOL any = NO; for (id w in [app respondsToSelector:@selector(windows)] ? [app performSelector:@selector(windows)] : @[]) if ([w isVisible] && w != self) any = YES;
     if (!any && [[app delegate] respondsToSelector:@selector(applicationShouldTerminateAfterLastWindowClosed:)] && (BOOL)(NSInteger)[[app delegate] performSelector:@selector(applicationShouldTerminateAfterLastWindowClosed:) withObject:app]) exit(0);
+}
+@end
+
+/* ---- autosaving in place (test/autosave_probe.m on macOS 26: an edited document of a class that autosaves in place is written
+ * 15 seconds after the edit, and at once when the application quits) ---- */
+static const char kAutosavePending;
+@implementation NSDocument (OpenAutosave)
++ (BOOL)autosavesInPlace { return NO; }
+- (void)_openAutosave
+{
+    objc_setAssociatedObject(self, &kAutosavePending, nil, OBJC_ASSOCIATION_RETAIN);
+    if (![self isDocumentEdited] || ![[self class] autosavesInPlace] || ![self fileURL]) return;
+    void (^done)(NSError *) = ^(NSError *err) { if (err) fprintf(stderr, "open: autosave failed: %s\n", [[err localizedDescription] UTF8String] ?: "?"); };
+    ((void(*)(id, SEL, id, id, NSUInteger, id))objc_msgSend)(self, @selector(saveToURL:ofType:forSaveOperation:completionHandler:), [self fileURL], [self fileType], 4 /* NSAutosaveInPlaceOperation */, done);
+}
+- (void)_openScheduleAutosave
+{
+    if (![[self class] autosavesInPlace] || objc_getAssociatedObject(self, &kAutosavePending)) return;
+    objc_setAssociatedObject(self, &kAutosavePending, @YES, OBJC_ASSOCIATION_RETAIN);
+    [self performSelector:@selector(_openAutosave) withObject:nil afterDelay:15.0];
 }
 @end
 

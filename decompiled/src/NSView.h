@@ -68,6 +68,11 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)_openBeginDrawing:(CGRect)r;
 - (void)_openEndDrawing;
 - (CGRect)_openDirtyRect;
+@property (nullable, weak) NSView *nextKeyView;
+@property (nullable, readonly) NSView *previousKeyView;
+@property (nullable, readonly) NSView *nextValidKeyView;
+@property (nullable, readonly) NSView *previousValidKeyView;
+@property (readonly) BOOL canBecomeKeyView;
 @end
 
 NS_ASSUME_NONNULL_END

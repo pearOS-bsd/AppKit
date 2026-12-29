@@ -44,6 +44,12 @@ typedef NS_ENUM(NSUInteger, NSBackingStoreType) {
 @property (nullable, readonly, weak) NSResponder *firstResponder;
 
 - (BOOL)makeFirstResponder:(nullable NSResponder *)responder;
+@property (nullable, weak) NSView *initialFirstResponder;
+@property BOOL autorecalculatesKeyViewLoop;
+- (void)selectNextKeyView:(nullable id)sender;
+- (void)selectPreviousKeyView:(nullable id)sender;
+- (void)setFrameTopLeftPoint:(CGPoint)point;
+- (CGPoint)cascadeTopLeftFromPoint:(CGPoint)topLeftPoint;
 - (void)makeKeyAndOrderFront:(nullable id)sender;
 - (void)orderOut:(nullable id)sender;
 - (void)orderBack:(nullable id)sender;

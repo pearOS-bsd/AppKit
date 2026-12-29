@@ -265,3 +265,58 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
     if ([c length] && [c characterAtIndex:0] >= 32) [self _openReplace:c];
 }
 @end
+
+/* the file wrapper of a path made from its contents: -[NSFileWrapper initWithURL:options:error:] asks Launch Services about the
+ * item and fails when that service does not answer */
+static id OpenWrapper(NSString *path)
+{
+    BOOL dir = NO; if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&dir]) return nil;
+    id fw = ((ID0)objc_msgSend)((id)objc_getClass("NSFileWrapper"), SEL_("alloc"));
+    if (!dir) return ((ID1)objc_msgSend)(fw, SEL_("initRegularFileWithContents:"), [NSData dataWithContentsOfFile:path]);
+    NSMutableDictionary *files = [NSMutableDictionary dictionary];
+    for (NSString *n in [[NSFileManager defaultManager] contentsOfDirectoryAtPath:path error:NULL]) { id w = OpenWrapper([path stringByAppendingPathComponent:n]); if (w) files[n] = w; }
+    return ((ID1)objc_msgSend)(fw, SEL_("initDirectoryWithFileWrappers:"), files);
+}
+
+/* ---- reading and writing RTF / RTFD (test/notes_probe.m).  The document types are the values of NSRTFTextDocumentType and NSRTFDTextDocumentType. ---- */
+@implementation NSTextView (OpenRTF)
+- (NSData *)_openData:(NSString *)type range:(NSRange)range
+{
+    return ((id(*)(id, SEL, NSRange, id, NSError **))objc_msgSend)(TV(self)->ts, SEL_("dataFromRange:documentAttributes:error:"), range, @{ @"DocumentType": type }, NULL);
+}
+- (NSData *)RTFFromRange:(NSRange)range { return [self _openData:@"NSRTF" range:range]; }
+- (NSData *)RTFDFromRange:(NSRange)range { return [self _openData:@"NSRTFD" range:range]; }
+- (BOOL)writeRTFDToFile:(NSString *)path atomically:(BOOL)atomically
+{
+    OpenTV *o = TV(self);
+    NSFileWrapper *fw = ((id(*)(id, SEL, NSRange, id, NSError **))objc_msgSend)(o->ts, SEL_("fileWrapperFromRange:documentAttributes:error:"), NSMakeRange(0, Len(o)), @{ @"DocumentType": @"NSRTFD" }, NULL);
+    /* always written atomically: AppKit replaces an existing package also when atomically is NO (test/notes_probe.m), and the
+     * plain write of a file wrapper onto an existing directory fails with EEXIST */
+    return [fw writeToURL:[NSURL fileURLWithPath:path] options:NSFileWrapperWritingAtomic originalContentsURL:nil error:NULL];
+}
+- (void)_openReplace:(NSRange)range with:(id)as
+{
+    OpenTV *o = TV(self);
+    ((void(*)(id, SEL, NSRange, id))objc_msgSend)(o->ts, SEL_("replaceCharactersInRange:withAttributedString:"), range, as);
+    o->sel = NSMakeRange(MIN(range.location + [(NSAttributedString *)as length], Len(o)), 0); o->anchor = o->sel.location; o->coloredLen = 0;
+    [self display];
+}
+/* an RTFD package or an RTF file */
+- (BOOL)readRTFDFromFile:(NSString *)path
+{
+    BOOL dir = NO; if (![[NSFileManager defaultManager] fileExistsAtPath:path isDirectory:&dir]) return NO;
+    id as = ((ID0)objc_msgSend)((id)objc_getClass("NSAttributedString"), SEL_("alloc"));
+    if (dir) as = ((id(*)(id, SEL, id, id *))objc_msgSend)(as, SEL_("initWithRTFDFileWrapper:documentAttributes:"), OpenWrapper(path), NULL);
+    else as = ((id(*)(id, SEL, id, id, id *, NSError **))objc_msgSend)(as, SEL_("initWithData:options:documentAttributes:error:"), [NSData dataWithContentsOfFile:path], @{ @"DocumentType": @"NSRTF" }, NULL, NULL);
+    if (!as) return NO;
+    [self _openReplace:NSMakeRange(0, Len(TV(self))) with:as];
+    return YES;
+}
+- (void)_openReplace:(NSRange)range data:(NSData *)data type:(NSString *)type
+{
+    id as = ((id(*)(id, SEL, id, id, id *, NSError **))objc_msgSend)(((ID0)objc_msgSend)((id)objc_getClass("NSAttributedString"), SEL_("alloc")), SEL_("initWithData:options:documentAttributes:error:"), data, @{ @"DocumentType": type }, NULL, NULL);
+    if (as) [self _openReplace:range with:as];
+}
+- (void)replaceCharactersInRange:(NSRange)range withRTF:(NSData *)data { [self _openReplace:range data:data type:@"NSRTF"]; }
+- (void)replaceCharactersInRange:(NSRange)range withRTFD:(NSData *)data { [self _openReplace:range data:data type:@"NSRTFD"]; }
+@end

@@ -59,7 +59,10 @@
         default: break;
     }
     if (change & NSChangeDiscardable) _hasDiscardableChanges = YES;
+    if (_changeCount != 0 && [self respondsToSelector:NSSelectorFromString(@"_openScheduleAutosave")]) [self performSelector:NSSelectorFromString(@"_openScheduleAutosave")];
 }
+
+- (BOOL)hasUnautosavedChanges { return _changeCount != 0; }
 
 - (NSArray<NSWindowController *> *)windowControllers { return [_windowControllers copy]; }
 

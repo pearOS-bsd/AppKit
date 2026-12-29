@@ -6,6 +6,7 @@
 @class NSWindow, NSView;
 void OpenWindowOrderFront(NSWindow *w);
 void OpenWindowOrderOut(NSWindow *w);
+void OpenWindowMoved(NSWindow *w);		/* the frame origin changed: moves the window server window, if there is one */
 void OpenWindowDisplay(NSWindow *w);
 void OpenDrawViewTree(NSView *v, CGContextRef cg);
 BOOL OpenWindowIsOnScreen(NSWindow *w);

@@ -1,6 +1,7 @@
 /* OpenPanels.m — modal windows: runModalForWindow: (a nested run loop on the main thread) and NSAlert on top of it */
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
+#import "NSDocumentController.h"
 #import "NSColor.h"
 #import "NSGraphicsContext.h"
 #import "NSEvent.h"
@@ -74,6 +75,7 @@ static NSInteger sPolicy; static BOOL sActive = YES;
 {
     id d = [self delegate];
     if ([d respondsToSelector:@selector(applicationShouldTerminate:)]) { NSInteger r = (NSInteger)[d performSelector:@selector(applicationShouldTerminate:) withObject:self]; if (r == 0) return; }
+    for (id doc in [[NSDocumentController sharedDocumentController] documents]) if ([doc respondsToSelector:NSSelectorFromString(@"_openAutosave")]) [doc performSelector:NSSelectorFromString(@"_openAutosave")];
     if ([d respondsToSelector:@selector(applicationWillTerminate:)]) [d performSelector:@selector(applicationWillTerminate:) withObject:nil];
     exit(0);
 }
