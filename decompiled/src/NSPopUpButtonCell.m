@@ -48,4 +48,23 @@
 
 - (NSString *)titleOfSelectedItem { return [self selectedItem].title; }
 
+- (NSArray *)itemArray
+{
+    NSMutableArray *a = [NSMutableArray array];
+    for (NSInteger i = 0; i < _menu.numberOfItems; i++) [a addObject:[_menu itemAtIndex:i]];
+    return a;
+}
+- (NSArray *)itemTitles { NSMutableArray *a = [NSMutableArray array]; for (NSMenuItem *it in [self itemArray]) [a addObject:it.title ?: @""]; return a; }
+- (NSInteger)selectedTag { NSMenuItem *it = [self selectedItem]; return it ? it.tag : -1; }
+- (void)addItemsWithTitles:(NSArray *)titles { for (NSString *t in titles) [self addItemWithTitle:t]; }
+- (BOOL)selectItemWithTag:(NSInteger)tag
+{
+    for (NSInteger i = 0; i < _menu.numberOfItems; i++)
+        if ([_menu itemAtIndex:i].tag == tag) { _selectedIndex = i; return YES; }
+    return NO;
+}
+- (void)selectItem:(NSMenuItem *)item { NSUInteger i = item ? [[self itemArray] indexOfObjectIdenticalTo:item] : NSNotFound; _selectedIndex = i == NSNotFound ? -1 : (NSInteger)i; }
+- (void)selectItemWithTitle:(NSString *)title { NSUInteger i = [[self itemTitles] indexOfObject:title]; _selectedIndex = i == NSNotFound ? -1 : (NSInteger)i; }
+- (void)removeAllItems { while (_menu.numberOfItems) [_menu removeItemAtIndex:0]; _selectedIndex = -1; }
+
 @end

@@ -19,6 +19,7 @@
 - (id)valueForKey:(NSString *)key { return [_controller.content valueForKey:key]; }
 - (void)setValue:(id)value forKey:(NSString *)key { [_controller.content setValue:value forKey:key]; }
 - (id)valueForKeyPath:(NSString *)kp { return [_controller.content valueForKeyPath:kp]; }
+- (void)setValue:(id)value forKeyPath:(NSString *)kp { [_controller.content setValue:value forKeyPath:kp]; }
 @end
 
 @implementation NSObjectController {
@@ -48,7 +49,12 @@
 - (instancetype)initWithCoder:(NSCoder *)coder { return [self initWithContent:nil]; /* stage2 */ }
 
 - (id)content { return _content; }
-- (void)setContent:(id)content { _content = content; }
+- (void)setContent:(id)content
+{
+    [self willChangeValueForKey:@"selection"];		/* the bound views read through the selection proxy again */
+    _content = content;
+    [self didChangeValueForKey:@"selection"];
+}
 
 - (id)selection { return _selectionProxy; }
 - (NSArray *)selectedObjects { return _content ? @[_content] : @[]; }

@@ -12,6 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface NSButton : NSControl
 
+@property (copy) NSString *keyEquivalent;
 + (instancetype)buttonWithTitle:(NSString *)title target:(nullable id)target action:(nullable SEL)action;
 
 @property (copy) NSString *title;

@@ -15,5 +15,15 @@
 - (void)addItemWithTitle:(NSString *)title { [self.pcell addItemWithTitle:title]; }
 - (void)selectItemAtIndex:(NSInteger)index { [self.pcell selectItemAtIndex:index]; }
 - (NSString *)titleOfSelectedItem { return [self.pcell titleOfSelectedItem]; }
+- (NSMenu *)menu { return [self.pcell menu]; }
+- (void)setMenu:(NSMenu *)m { [self.pcell setMenu:m]; [self setNeedsDisplay:YES]; }
+- (NSArray *)itemArray { return [self.pcell itemArray]; }
+- (NSArray *)itemTitles { return [self.pcell itemTitles]; }
+- (NSInteger)selectedTag { return [self.pcell selectedTag]; }
+- (void)addItemsWithTitles:(NSArray *)t { [self.pcell addItemsWithTitles:t]; [self setNeedsDisplay:YES]; }
+- (BOOL)selectItemWithTag:(NSInteger)t { BOOL r = [self.pcell selectItemWithTag:t]; [self setNeedsDisplay:YES]; return r; }
+- (void)selectItem:(NSMenuItem *)it { [self.pcell selectItem:it]; [self setNeedsDisplay:YES]; }
+- (void)selectItemWithTitle:(NSString *)t { [self.pcell selectItemWithTitle:t]; [self setNeedsDisplay:YES]; }
+- (void)removeAllItems { [self.pcell removeAllItems]; [self setNeedsDisplay:YES]; }
 
 @end

@@ -87,6 +87,7 @@ static void OpenDrawViewIn(NSView *v, CGContextRef cg, BOOL parentDown, const CG
     CGContextTranslateCTM(cg, fr.origin.x, fr.origin.y);
     if (flip) { CGContextTranslateCTM(cg, 0, fr.size.height); CGContextScaleCTM(cg, 1, -1); }
     for (NSView *s in [v subviews]) {
+        if ([s isHidden]) continue;
         if (!dirty) { OpenDrawViewIn(s, cg, [v isFlipped], NULL); continue; }
         CGRect sf = [s frame]; if (!CGRectIntersectsRect(*dirty, sf)) continue;
         CGRect sd = CGRectOffset(*dirty, -sf.origin.x, -sf.origin.y); OpenDrawViewIn(s, cg, [v isFlipped], &sd);
@@ -426,6 +427,7 @@ static CTLineRef OpenLine(NSString *s, NSDictionary *attrs, CGFloat *ascent, CGF
 
 /* ---- push button: rounded rectangle, radius 5, 24 pt high centred in the frame, white 8 % over the window (21 % pressed), the accent for the default button (docs/UI-MAC.md) ---- */
 #import "NSButton.h"
+#import "NSButtonCell.h"
 static const void *kOpenPressed = &kOpenPressed;
 @implementation NSButton (OpenDrawing)
 - (void)drawRect:(CGRect)dirty
@@ -433,55 +435,76 @@ static const void *kOpenPressed = &kOpenPressed;
     CGContextRef cg = [[NSGraphicsContext currentContext] CGContext];
     if (!cg) return;
     CGRect b = [self bounds];
+    id cell = [self cell];			/* a cell class of the application draws itself */
+    if (cell && [cell methodForSelector:@selector(drawWithFrame:inView:)] != [NSButtonCell instanceMethodForSelector:@selector(drawWithFrame:inView:)]) { [cell drawWithFrame:b inView:self]; return; }
     NSInteger kind = [self respondsToSelector:@selector(_openKind)] ? (NSInteger)[self performSelector:@selector(_openKind)] : 0;
     BOOL down = [objc_getAssociatedObject(self, kOpenPressed) boolValue];
     if (kind) {		/* check box (1) / radio (2): the 16 pt box of the theme, then the title */
         OpenDrawCheck(cg, CGRectMake(1, (b.size.height - 16) / 2, 16, 16), kind == 2, [self state] != 0);
-        NSDictionary *a2 = @{ NSFontAttributeName: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:0.85] };
+        NSDictionary *a2 = @{ NSFontAttributeName: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:[self isEnabled] ? 0.85 : 0.35] };
         CGSize t2 = [[self title] sizeWithAttributes:a2]; [[self title] drawAtPoint:CGPointMake(24, (b.size.height - t2.height) / 2) withAttributes:a2];
         return;
     }
     BOOL def = [self respondsToSelector:@selector(keyEquivalent)] && [[self performSelector:@selector(keyEquivalent)] isEqual:@"\r"];
-    OpenDrawPushButton(cg, CGRectInset(b, 1, 0), [self title], def, YES, down);
+    OpenDrawPushButton(cg, CGRectInset(b, 1, 0), [self title], def, [self isEnabled], down);
 }
-- (void)mouseDown:(NSEvent *)e { objc_setAssociatedObject(self, kOpenPressed, @YES, OBJC_ASSOCIATION_RETAIN); [self display]; }
+- (void)mouseDown:(NSEvent *)e { if (![self isEnabled]) return; objc_setAssociatedObject(self, kOpenPressed, @YES, OBJC_ASSOCIATION_RETAIN); [self display]; }
 - (void)mouseUp:(NSEvent *)e
 {
     objc_setAssociatedObject(self, kOpenPressed, @NO, OBJC_ASSOCIATION_RETAIN);
-    if ([self respondsToSelector:@selector(_openKind)] && (NSInteger)[self performSelector:@selector(_openKind)]) [self setState:[self state] ? 0 : 1];
+    if (![self isEnabled]) return;
+    NSInteger kind = [self respondsToSelector:@selector(_openKind)] ? (NSInteger)[self performSelector:@selector(_openKind)] : 0;
+    if (kind) {		/* a radio button stays on; the others of the same action in the same view go off */
+        [self setState:kind == 2 ? 1 : ([self state] ? 0 : 1)];
+        if (kind == 2) for (NSView *o in [[self superview] subviews])
+            if (o != self && [o isKindOfClass:[NSButton class]] && (NSInteger)[o performSelector:@selector(_openKind)] == 2 && [(NSButton *)o action] == [self action]) [(NSButton *)o setState:0];
+        [self setNeedsDisplay:YES];
+        [self performSelector:@selector(_openBindingCommit:) withObject:@"value"];
+    }
     CGPoint p = [e locationInWindow];
     for (NSView *v = self; v && v != [[self window] contentView]; v = [v superview]) { p.x -= [v frame].origin.x; p.y -= [v frame].origin.y; }
     if ([self window]) { CGRect cf = [[[self window] contentView] frame]; p.x -= cf.origin.x; p.y -= cf.origin.y; }
     [self display];
-    if (CGRectContainsPoint([self bounds], p) && [self action]) [[self target] performSelector:[self action] withObject:self];
+    if (CGRectContainsPoint([self bounds], p) && [self action]) [self sendAction:[self action] to:[self target]];
 }
 @end
 
 /* ---- text field: bezel = 1 px border (window colour lightened 5 %) round the text background (23,24,25), radius 6 (WsdMacTheme.m); editing: click takes the keys, characters append, delete removes, return sends the action ---- */
 #import "NSTextField.h"
 @implementation NSTextField (OpenDrawing)
-- (BOOL)acceptsFirstResponder { return [self isEditable]; }
+- (BOOL)acceptsFirstResponder { return [self isEditable] && [self isEnabled]; }
 - (void)drawRect:(CGRect)dirty
 {
     CGContextRef cg = [[NSGraphicsContext currentContext] CGContext];
     if (!cg) return;
     CGRect b = [self bounds];
     if ([self isBezeled]) OpenDrawTextBezel(cg, b);
-    NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:0.85] };
-    NSString *t = [self stringValue]; CGSize ts = [t sizeWithAttributes:at];
-    CGFloat x = [self isBezeled] ? 5 : 0, y = b.origin.y + (b.size.height - ts.height) / 2;
-    if ([t length]) [t drawAtPoint:CGPointMake(x, y) withAttributes:at];
-    if ([[self window] firstResponder] == self) { CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, CGRectMake(x + ts.width + 1, y, 1.5, ts.height > 0 ? ts.height : 15)); }
+    NSFont *font = [self font] ?: [NSFont systemFontOfSize:13];
+    NSString *t = [self stringValue];
+    BOOL empty = ![t length] && [[self placeholderString] length];
+    if (empty) t = [self placeholderString];
+    NSDictionary *at = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:empty || ![self isEnabled] ? 0.3 : 0.85] };
+    CGFloat in = [self isBezeled] ? 5 : 0, room = b.size.width - 2 * in;
+    CGSize ts = [t sizeWithAttributes:at];
+    NSInteger al = [self alignment];			/* x86_64 AppKit: 0 left, 1 right, 2 center (ARM: 1 center, 2 right) */
+    CGFloat x = in;
+    if (al == 1) x = in + room - ts.width;
+    else if (al == 2) x = in + (room - ts.width) / 2;
+    if (!empty && [[self window] firstResponder] == self) { CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, CGRectMake(x + ts.width + 1, b.origin.y + (b.size.height - ts.height) / 2, 1.5, ts.height > 0 ? ts.height : 15)); }
+    if (![t length]) return;
+    if (ts.width > room || ts.height > [font pointSize] * 1.9) [t drawInRect:CGRectMake(in, b.origin.y, room, b.size.height) withAttributes:at];		/* a wrapping label */
+    else [t drawAtPoint:CGPointMake(x, b.origin.y + (b.size.height - ts.height) / 2) withAttributes:at];
 }
-- (void)mouseDown:(NSEvent *)e { if ([self isEditable]) { [[self window] makeFirstResponder:self]; [self display]; } }
+- (void)mouseDown:(NSEvent *)e { if ([self isEditable] && [self isEnabled]) { [[self window] makeFirstResponder:self]; [self setNeedsDisplay:YES]; } }
 - (void)keyDown:(NSEvent *)e
 {
     NSString *c = [e characters], *s = [self stringValue];
     if ([c isEqualToString:@"\x7f"]) { if ([s length]) [self setStringValue:[s substringToIndex:[s length] - 1]]; }
-    else if ([c isEqualToString:@"\r"]) { if ([self action]) [[self target] performSelector:[self action] withObject:self]; }
+    else if ([c isEqualToString:@"\r"]) { [self performSelector:@selector(_openBindingCommit:) withObject:@"value"]; if ([self action]) [self sendAction:[self action] to:[self target]]; }
     else if ([c length] && [c characterAtIndex:0] >= 32) [self setStringValue:[s stringByAppendingString:c]];
-    [self display];
+    [self setNeedsDisplay:YES];
 }
+- (BOOL)resignFirstResponder { [self performSelector:@selector(_openBindingCommit:) withObject:@"value"]; [self setNeedsDisplay:YES]; return YES; }
 @end
 
 /* ---- the gaps of our AppKit: a selector that a class of ours (or a subclass of one, e.g. the Document of an application) does not implement is logged once and answers 0 through the forwarding path

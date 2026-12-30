@@ -99,6 +99,17 @@ static inline BOOL NSControlDelegatesToCell(NSControl *self) { return self->_cel
 
 /* -[NSControl tag] / setTag:  -> cell (NSActionCell holds the real tag). */
 - (NSInteger)tag { return NSControlDelegatesToCell(self) ? [_cell tag] : -1; }
+- (id)font { return [_cell font]; }
+- (void)setFont:(id)font { [_cell setFont:font]; [self setNeedsDisplay:YES]; }
+- (NSInteger)alignment { return [(NSCell *)_cell alignment]; }
+- (void)setAlignment:(NSInteger)a { [(NSCell *)_cell setAlignment:a]; [self setNeedsDisplay:YES]; }
+/* the numeric values are the string value read as a number (as the cell's formatterless object value does) */
+- (NSInteger)integerValue { return [self respondsToSelector:@selector(stringValue)] ? [(NSString *)[self performSelector:@selector(stringValue)] integerValue] : 0; }
+- (void)setIntegerValue:(NSInteger)v { if ([self respondsToSelector:@selector(setStringValue:)]) [self performSelector:@selector(setStringValue:) withObject:[NSString stringWithFormat:@"%ld", (long)v]]; }
+- (int)intValue { return (int)[self integerValue]; }
+- (void)setIntValue:(int)v { [self setIntegerValue:v]; }
+- (double)doubleValue { return [self respondsToSelector:@selector(stringValue)] ? [(NSString *)[self performSelector:@selector(stringValue)] doubleValue] : 0; }
+- (void)setDoubleValue:(double)v { if ([self respondsToSelector:@selector(setStringValue:)]) [self performSelector:@selector(setStringValue:) withObject:[NSString stringWithFormat:@"%g", v]]; }
 - (void)setTag:(NSInteger)tag { [(NSActionCell *)_cell setTag:tag]; }
 
 /* -[NSControl sendAction:to:]  — evidence: 0x185098360

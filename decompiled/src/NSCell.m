@@ -12,6 +12,7 @@
  * We model _cFlags as a uint64_t and operate on the same bits.
  */
 #import "NSCell.h"
+#import <objc/runtime.h>
 
 enum : uint64_t {
     NSCellFlagStateOn     = 1ull << 0,
@@ -119,6 +120,11 @@ enum : uint64_t {
     if (selectable) _cFlags |= NSCellFlagSelectable;
     else            _cFlags &= ~(NSCellFlagSelectable | NSCellFlagEditable);
 }
+
+- (id)font { return objc_getAssociatedObject(self, @selector(font)); }
+- (void)setFont:(id)font { objc_setAssociatedObject(self, @selector(font), font, OBJC_ASSOCIATION_RETAIN); }
+- (NSInteger)alignment { return [objc_getAssociatedObject(self, @selector(alignment)) integerValue]; }
+- (void)setAlignment:(NSInteger)a { objc_setAssociatedObject(self, @selector(alignment), @(a), OBJC_ASSOCIATION_RETAIN); }
 
 #pragma mark - target/action/tag: NSCell stubs (real ones in NSActionCell)
 

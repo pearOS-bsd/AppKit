@@ -12,6 +12,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface NSTextField : NSControl
 
+@property (nullable, copy) NSString *placeholderString;
+@property (nullable, strong) id textColor;
+@property BOOL drawsBackground;
 + (instancetype)labelWithString:(NSString *)stringValue;
 
 @property (copy) NSString *stringValue;

@@ -45,6 +45,10 @@ typedef NS_ENUM(NSInteger, NSBezelStyle) {
 @property NSBezelStyle bezelStyle;
 - (void)setButtonType:(NSButtonType)type;
 
+@property (readonly) NSButtonType _openButtonType;
+@property (copy) NSString *keyEquivalent;
+@property (nullable, copy) NSString *identifier;
+- (void)drawWithFrame:(CGRect)frame inView:(id)view;
 @end
 
 NS_ASSUME_NONNULL_END

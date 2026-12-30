@@ -80,6 +80,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nullable, readonly) NSView *nextValidKeyView;
 @property (nullable, readonly) NSView *previousValidKeyView;
 @property (readonly) BOOL canBecomeKeyView;
+@property (getter=isHidden) BOOL hidden;
+@property (readonly) BOOL isHiddenOrHasHiddenAncestor;
 @end
 
 NS_ASSUME_NONNULL_END

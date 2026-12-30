@@ -32,6 +32,13 @@
 - (void)setBezelStyle:(NSBezelStyle)bezelStyle { [self.buttonCell setBezelStyle:bezelStyle]; }
 
 /* -[NSButton setButtonType:] 0x184f4c264 -> cell */
+- (NSString *)keyEquivalent { return [self.buttonCell keyEquivalent]; }
+- (void)setKeyEquivalent:(NSString *)k { [self.buttonCell setKeyEquivalent:k]; [self setNeedsDisplay:YES]; }
+/* 1 = check box (NSButtonTypeSwitch), 2 = radio button (NSButtonTypeRadio), 0 = a button with a bezel */
+- (NSInteger)_openKind { NSButtonType t = [self.buttonCell _openButtonType]; return t == NSButtonTypeSwitch ? 1 : t == NSButtonTypeRadio ? 2 : 0; }
++ (instancetype)checkboxWithTitle:(NSString *)t target:(id)tg action:(SEL)a { NSButton *b = [[self alloc] initWithFrame:CGRectMake(0, 0, 100, 22)]; b.title = t; b.target = tg; b.action = a; [b setButtonType:NSButtonTypeSwitch]; return b; }
++ (instancetype)radioButtonWithTitle:(NSString *)t target:(id)tg action:(SEL)a { NSButton *b = [[self alloc] initWithFrame:CGRectMake(0, 0, 100, 22)]; b.title = t; b.target = tg; b.action = a; [b setButtonType:NSButtonTypeRadio]; return b; }
+
 - (void)setButtonType:(NSButtonType)type { [self.buttonCell setButtonType:type]; }
 
 /* +[NSButton buttonWithTitle:target:action:] 0x1850634b0

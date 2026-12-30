@@ -44,6 +44,8 @@ static const NSControlStateValue NSControlStateValueOn    = 1;
 @property (nullable, weak) id target;
 @property (nullable) SEL action;
 @property NSInteger tag;
+@property (nullable, strong) id font;
+@property NSInteger alignment;
 
 @end
 

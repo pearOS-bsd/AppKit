@@ -36,6 +36,7 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     __unsafe_unretained NSView *_superview;  /* 0xad8 */
     __unsafe_unretained NSWindow *_window;   /* 0xae8 */
     /* display state (see OpenDisplay.m): the part of the view that needs drawing, and the rectangle of the pass that is drawing now */
+    BOOL _openHidden;
     BOOL _openNeeds;  CGRect _openDirty;  BOOL _openDrawing;  CGRect _openBeing;
     NSUInteger _autoresizingMask;
     BOOL _noAutoresizeSubviews;
@@ -252,6 +253,7 @@ static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSupe
  * _hitTestForContext:point:preferPointOverContext: and match exactly. */
 - (NSView *)hitTest:(CGPoint)point
 {
+    if (_openHidden) return nil;
     /* point arrives in the superview's coordinate space */
     if (_superview && !CGRectContainsPoint(_frame, point))
         return nil;
@@ -292,6 +294,16 @@ static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSupe
 }
 
 #pragma mark - Display state (measured against Apple's: decompiled/test/display_probe.m)
+
+- (BOOL)isHidden { return _openHidden; }
+- (void)setHidden:(BOOL)hidden
+{
+    if (_openHidden == hidden) return;
+    _openHidden = hidden;
+    [_superview _openMarkDirty:_frame];
+    [self _openMarkDirty:_bounds];
+}
+- (BOOL)isHiddenOrHasHiddenAncestor { return _openHidden || [_superview isHiddenOrHasHiddenAncestor]; }
 
 - (BOOL)needsDisplay { return _openNeeds; }
 - (void)_openMarkDirty:(CGRect)r

@@ -16,6 +16,8 @@
 @implementation NSButtonCell {
     NSString *_title;         /* shipping: via _contents (stage2) */
     NSBezelStyle _bezelStyle; /* dedicated ivar in the binary */
+    NSString *_keyEquivalent;
+    NSString *_identifier;
     NSButtonType _buttonType; /* shipping: encoded as highlight/showsState masks (stage2) */
 }
 
@@ -30,6 +32,14 @@
     _bezelStyle = bezelStyle;
     /* TODO(stage2): refresh _contents for the new bezel (helper 0x18807c5b0). */
 }
+
+- (NSString *)identifier { return _identifier; }
+- (void)setIdentifier:(NSString *)i { _identifier = [i copy]; }
+/* the standard look is drawn by the view (OpenBackend.m); an application's cell class overrides this and draws itself */
+- (void)drawWithFrame:(CGRect)frame inView:(id)view { }
+- (NSButtonType)_openButtonType { return _buttonType; }
+- (NSString *)keyEquivalent { return _keyEquivalent ?: @""; }
+- (void)setKeyEquivalent:(NSString *)k { _keyEquivalent = [k copy]; }
 
 - (void)setButtonType:(NSButtonType)type
 {

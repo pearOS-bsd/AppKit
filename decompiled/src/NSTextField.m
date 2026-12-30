@@ -31,6 +31,12 @@
 
 /* +[NSTextField labelWithString:] — a non-editable, non-selectable, borderless,
  * non-bezeled text field showing the string. (Font/colour defaults are stage2.) */
+- (NSString *)placeholderString { return [self.textCell placeholderString]; }
+- (void)setPlaceholderString:(NSString *)s { [self.textCell setPlaceholderString:s]; [self setNeedsDisplay:YES]; }
+- (id)textColor { return [self.textCell textColor]; }
+- (void)setTextColor:(id)c { [self.textCell setTextColor:c]; [self setNeedsDisplay:YES]; }
+- (BOOL)drawsBackground { return [self.textCell drawsBackground]; }
+- (void)setDrawsBackground:(BOOL)f { [self.textCell setDrawsBackground:f]; [self setNeedsDisplay:YES]; }
 + (instancetype)labelWithString:(NSString *)stringValue
 {
     NSTextField *label = [[self alloc] initWithFrame:CGRectZero];

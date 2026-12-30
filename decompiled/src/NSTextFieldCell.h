@@ -13,6 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface NSTextFieldCell : NSActionCell
 @property (copy) NSString *stringValue;
+@property (nullable, copy) NSString *placeholderString;
+@property (nullable, strong) id textColor;
+@property BOOL drawsBackground;
 @end
 
 NS_ASSUME_NONNULL_END

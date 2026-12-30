@@ -13,6 +13,26 @@
 #import "NSButton.h"
 #import "NSTextField.h"
 #import "NSScrollView.h"
+#import "NSButtonCell.h"
+#import "NSControl.h"
+#import "NSCell.h"
+#import "NSPopUpButton.h"
+#import "NSMatrix.h"
+#import "NSTabView.h"
+#import "NSTabViewItem.h"
+#import "NSBox.h"
+#import "NSColor.h"
+#import "NSFont.h"
+#import "NSImage.h"
+#import "NSUserDefaultsController.h"
+#import "NSController.h"
+#import "NSObjectController.h"
+@interface NSObject (OpenNibTargets)
+- (void)bind:(NSString *)b toObject:(id)o withKeyPath:(NSString *)kp options:(NSDictionary *)opts;
+- (void)awakeFromNib;
+- (void)_openShowSelected;
+- (void)setToolTip:(NSString *)t;
+@end
 
 @interface OpenRef : NSObject { @public NSUInteger i; } @end
 @implementation OpenRef @end
@@ -70,6 +90,84 @@ static CGRect ParseRect(NSString *s) { double a = 0, b = 0, c = 0, e = 0; sscanf
 static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String] ?: "", "{%lf, %lf}", &a, &b); return CGSizeMake(a, b); }
 - (NSString *)str:(id)o { return [o isKindOfClass:[NSString class]] ? o : nil; }
 
+- (NSUInteger)ref:(NSString *)key of:(NSUInteger)i { id x = [self raw:key of:i]; return [x isKindOfClass:[OpenRef class]] ? ((OpenRef *)x)->i : NSNotFound; }
+- (id)color:(NSUInteger)i
+{
+    NSString *cat = [self get:@"NSCatalogName" of:i], *name = [self get:@"NSColorName" of:i];
+    if ([cat isEqualToString:@"System"] && name) { SEL sel = NSSelectorFromString(name); if ([NSColor respondsToSelector:sel]) return [NSColor performSelector:sel]; }
+    NSData *d0 = [self raw:@"NSRGB" of:i] ?: [self raw:@"NSWhite" of:i];
+    if ([d0 isKindOfClass:[NSData class]]) {
+        NSString *t = [[NSString alloc] initWithData:d0 encoding:NSASCIIStringEncoding]; double c[4] = { 0, 0, 0, 1 };
+        if ([self raw:@"NSRGB" of:i]) { sscanf([t UTF8String] ?: "", "%lf %lf %lf %lf", &c[0], &c[1], &c[2], &c[3]); return [NSColor colorWithCalibratedRed:c[0] green:c[1] blue:c[2] alpha:c[3]]; }
+        c[1] = 1; sscanf([t UTF8String] ?: "", "%lf %lf", &c[0], &c[1]); return [NSColor colorWithCalibratedWhite:c[0] alpha:c[1]];
+    }
+    return [self get:@"NSColor" of:i];
+}
+/* NSCellFlags / NSCellFlags2 of an archived cell: state 0x80000000, disabled 0x20000000, editable 0x10000000, bordered 0x00800000, bezeled 0x00400000, selectable 0x00200000; alignment = bits 26..28 of the second word */
+- (void)cell:(NSCell *)c from:(NSUInteger)ci
+{
+    uint32_t f = (uint32_t)[[self raw:@"NSCellFlags" of:ci] longLongValue], f2 = (uint32_t)[[self raw:@"NSCellFlags2" of:ci] longLongValue];
+    [c setEnabled:!(f & 0x20000000)];
+    [c setSelectable:(f & 0x00200000) != 0];
+    [c setEditable:(f & 0x10000000) != 0];
+    if (f & 0x00800000) [c setBordered:YES];
+    if (f & 0x00400000) [c setBezeled:YES];
+    [c setAlignment:(f2 >> 26) & 7];
+    id font = [self get:@"NSSupport" of:ci]; if ([font isKindOfClass:[NSFont class]]) [c setFont:font];
+    if ([self raw:@"NSTag" of:ci] && [c isKindOfClass:[NSActionCell class]]) [c setTag:[[self raw:@"NSTag" of:ci] integerValue]];
+}
+/* NSButtonFlags: the kind is told by the image of the button ("NSSwitch" = check box, "NSRadioButton" = radio) */
+- (void)button:(NSButtonCell *)c cell:(NSUInteger)ci
+{
+    [self cell:c from:ci];
+    cache[@(ci)] = c;		/* a connector may name the cell (a binding of its value) */
+    id t = [self get:@"NSContents" of:ci]; if ([t isKindOfClass:[NSString class]]) [c setTitle:t];
+    id k = [self get:@"NSKeyEquivalent" of:ci]; if ([k isKindOfClass:[NSString class]]) [c setKeyEquivalent:k];
+    id ident = [self get:@"NSCellIdentifier" of:ci]; if (ident) [c setIdentifier:ident];
+    id img = [self get:@"NSAlternateImage" of:ci] ?: [self get:@"NSNormalImage" of:ci];
+    if ([img isEqual:@"NSSwitch"]) [c setButtonType:NSButtonTypeSwitch];
+    else if ([img isEqual:@"NSRadioButton"]) [c setButtonType:NSButtonTypeRadio];
+    if ([self raw:@"NSBezelStyle" of:ci]) [c setBezelStyle:[[self raw:@"NSBezelStyle" of:ci] integerValue]];
+    [c setState:((uint32_t)[[self raw:@"NSCellFlags" of:ci] longLongValue] & 0x80000000) ? 1 : 0];
+}
+- (void)textField:(NSTextField *)v cell:(NSUInteger)ci
+{
+    [self cell:[v cell] from:ci];
+    if ([v cell]) cache[@(ci)] = [v cell];
+    id t = [self get:@"NSContents" of:ci]; if (t) [v setStringValue:[t isKindOfClass:[NSString class]] ? t : [t description]];
+    id p = [self get:@"NSPlaceholderString" of:ci]; if ([p isKindOfClass:[NSString class]]) [v setPlaceholderString:p];
+    id tc = [self get:@"NSTextColor" of:ci]; if (tc) [v setTextColor:tc];
+    if ([[self raw:@"NSDrawsBackground" of:ci] boolValue]) [v setDrawsBackground:YES];
+}
+- (void)popUp:(NSPopUpButton *)v cell:(NSUInteger)ci
+{
+    [self cell:[v cell] from:ci];
+    id m = [self get:@"NSMenu" of:ci]; if ([m isKindOfClass:[NSMenu class]]) [v setMenu:m];
+    [v setPullsDown:[[self raw:@"NSPullDown" of:ci] boolValue]];
+    id sel = [self get:@"NSMenuItem" of:ci];
+    [v selectItemAtIndex:[[self raw:@"NSSelectedIndex" of:ci] integerValue]];
+    if ([sel isKindOfClass:[NSMenuItem class]] && ![self raw:@"NSSelectedIndex" of:ci]) [v selectItem:sel];
+}
+- (void)matrix:(NSMatrix *)m of:(NSUInteger)i
+{
+    NSInteger rows = [[self raw:@"NSNumRows" of:i] integerValue], cols = [[self raw:@"NSNumCols" of:i] integerValue];
+    NSString *cs = [self get:@"NSCellSize" of:i], *is = [self get:@"NSIntercellSpacing" of:i];
+    if (cs) [m setCellSize:ParseSize(cs)];
+    if (is) [m setIntercellSpacing:ParseSize(is)];
+    [m renewRows:rows columns:cols];
+    id refs = [self get:@"NSCells" of:i]; NSInteger j = 0;
+    NSUInteger cellsObj = [self ref:@"NSCells" of:i];
+    if (cellsObj == NSNotFound || ![refs isKindOfClass:[NSArray class]]) return;
+    for (NSArray *kv in objs[cellsObj][@"p"]) {
+        if (![kv[1] isKindOfClass:[OpenRef class]] || j >= rows * cols) continue;
+        NSUInteger ci = ((OpenRef *)kv[1])->i;
+        NSButtonCell *c = [[NSButtonCell alloc] init]; [self button:c cell:ci];
+        [m putCell:c atRow:j / cols column:j % cols];
+        if ([c state]) [m selectCellAtRow:j / cols column:j % cols];
+        j++;
+    }
+}
+
 - (id)decode:(NSUInteger)i
 {
     NSNumber *key = @(i); id c = cache[key]; if (c) return [c isKindOfClass:[NSNull class]] ? nil : c;
@@ -80,8 +178,30 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
     } else if ([cn isEqualToString:@"NSArray"] || [cn isEqualToString:@"NSMutableArray"]) { r = [[self items:i] mutableCopy];
     } else if ([cn isEqualToString:@"NSSet"] || [cn isEqualToString:@"NSMutableSet"]) { r = [NSMutableSet setWithArray:[self items:i]];
     } else if ([cn isEqualToString:@"NSDictionary"] || [cn isEqualToString:@"NSMutableDictionary"]) {
-        NSArray *k = [self get:@"NS.keys" of:i] ?: @[], *v = [self get:@"NS.objects" of:i] ?: @[]; NSMutableDictionary *m = [NSMutableDictionary new];
-        for (NSUInteger j = 0; j < MIN([k count], [v count]); j++) m[k[j]] = v[j]; r = m;
+        NSArray *k = [self get:@"NS.keys" of:i], *v = [self get:@"NS.objects" of:i]; NSMutableDictionary *m = [NSMutableDictionary new];
+        if (k) for (NSUInteger j = 0; j < MIN([k count], [v count]); j++) m[k[j]] = v[j];
+        else { NSArray *a = [self items:i]; for (NSUInteger j = 0; j + 1 < [a count]; j += 2) m[a[j]] = a[j + 1]; }		/* keys and values alternate */
+        r = m;
+    } else if ([cn isEqualToString:@"NSNumber"]) {
+        id n = [self raw:@"NS.intval" of:i] ?: [self raw:@"NS.dblval" of:i] ?: [self raw:@"NS.boolval" of:i]; r = n ?: @0;
+    } else if ([cn isEqualToString:@"NSColor"]) { r = [self color:i];
+    } else if ([cn isEqualToString:@"NSFont"]) {
+        NSString *name = [self get:@"NSName" of:i]; CGFloat size = [[self raw:@"NSSize" of:i] doubleValue];
+        if (!name || [name hasPrefix:@"."]) r = [name rangeOfString:@"Bold"].length || [name rangeOfString:@"Emphasized"].length ? [NSFont boldSystemFontOfSize:size] : [NSFont systemFontOfSize:size];
+        else r = [NSFont fontWithName:name size:size] ?: [NSFont systemFontOfSize:size];
+    } else if ([cn isEqualToString:@"NSCustomResource"]) { r = [self get:@"NSResourceName" of:i];
+    } else if ([cn isEqualToString:@"NSButtonImageSource"]) { r = [self get:@"NSImageName" of:i];
+    } else if ([cn isEqualToString:@"NSTabViewItem"]) {
+        NSTabViewItem *it = [[NSTabViewItem alloc] initWithIdentifier:[self get:@"NSIdentifier" of:i]]; cache[key] = it; r = it;
+        [it setLabel:[self get:@"NSLabel" of:i] ?: @""]; id v = [self get:@"NSView" of:i]; if ([v isKindOfClass:[NSView class]]) [it setView:v];
+    } else if ([cn isEqualToString:@"NSUserDefaultsController"]) {
+        NSUserDefaultsController *u = [[self raw:@"NSSharedInstance" of:i] boolValue] ? [NSUserDefaultsController sharedUserDefaultsController] : [[NSUserDefaultsController alloc] initWithDefaults:nil initialValues:nil];
+        if ([self raw:@"NSAppliesImmediately" of:i]) [u setAppliesImmediately:[[self raw:@"NSAppliesImmediately" of:i] boolValue]];
+        r = u;
+    } else if ([cn isEqualToString:@"NSObjectController"]) {
+        NSObjectController *oc = [[NSObjectController alloc] initWithContent:nil]; r = oc;
+        Class k = NSClassFromString([self get:@"NSObjectClassName" of:i] ?: @""); if (k) [oc setObjectClass:k];
+        if ([self raw:@"NSEditable" of:i]) [oc setEditable:[[self raw:@"NSEditable" of:i] boolValue]];
     } else if ([cn isEqualToString:@"NSValue"]) { id s = [self get:@"NS.sizeval" of:i] ?: [self get:@"NS.rectval" of:i] ?: [self get:@"NS.pointval" of:i]; r = s ?: @"";
     } else if ([cn isEqualToString:@"NSCustomObject"]) {
         NSString *name = [self get:@"NSClassName" of:i];
@@ -105,6 +225,9 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         if ([[self raw:@"NSIsSeparator" of:i] boolValue]) it = [NSMenuItem separatorItem];
         else it = [[NSMenuItem alloc] initWithTitle:[self get:@"NSTitle" of:i] ?: @"" action:NULL keyEquivalent:[self get:@"NSKeyEquiv" of:i] ?: @""];
         cache[key] = it; r = it;
+        [it setTag:[[self raw:@"NSTag" of:i] integerValue]];
+        if ([self raw:@"NSState" of:i]) [it setState:[[self raw:@"NSState" of:i] integerValue]];
+        if ([[self raw:@"NSIsDisabled" of:i] boolValue]) [it setEnabled:NO];
         id sub = [self get:@"NSSubmenu" of:i]; if ([sub isKindOfClass:[NSMenu class]]) [it setSubmenu:sub];
     } else if ([cn isEqualToString:@"NSWindowTemplate"]) {
         CGRect f = ParseRect([self get:@"NSWindowRect" of:i]); NSUInteger mask = [[self raw:@"NSWindowStyleMask" of:i] unsignedIntegerValue];
@@ -114,8 +237,8 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         id cv = [self get:@"NSWindowView" of:i]; if ([cv isKindOfClass:[NSView class]]) { [cv setFrame:CGRectMake(0, 0, f.size.width, f.size.height)]; [w setContentView:cv]; }
     } else if ([cn isEqualToString:@"NSView"] || [cn isEqualToString:@"NSCustomView"] || [cn isEqualToString:@"NSBox"] || [cn isEqualToString:@"NSScrollView"] || [cn isEqualToString:@"NSClipView"] || [cn isEqualToString:@"NSTextView"]
                || [cn isEqualToString:@"NSTextField"] || [cn isEqualToString:@"NSButton"] || [cn isEqualToString:@"NSPopUpButton"] || [cn isEqualToString:@"NSSlider"] || [cn isEqualToString:@"NSProgressIndicator"] || [cn isEqualToString:@"NSTableView"]
-               || [cn isEqualToString:@"NSClassSwapper"] || [cn isEqualToString:@"NSScroller"] || [cn isEqualToString:@"NSSplitView"] || [cn isEqualToString:@"NSTabView"] || [cn isEqualToString:@"NSImageView"] || [cn isEqualToString:@"NSSecureTextField"] || [cn isEqualToString:@"NSSearchField"] || [cn isEqualToString:@"NSStackView"]) {
-        NSString *cc = ([cn isEqualToString:@"NSCustomView"] || [cn isEqualToString:@"NSClassSwapper"]) ? [self get:@"NSClassName" of:i] : cn; Class k = NSClassFromString(cc) ?: NSClassFromString(cn);
+               || [cn isEqualToString:@"NSClassSwapper"] || [cn isEqualToString:@"NSScroller"] || [cn isEqualToString:@"NSSplitView"] || [cn isEqualToString:@"NSTabView"] || [cn isEqualToString:@"NSImageView"] || [cn isEqualToString:@"NSSecureTextField"] || [cn isEqualToString:@"NSSearchField"] || [cn isEqualToString:@"NSStackView"] || [cn isEqualToString:@"NSMatrix"]) {
+        NSString *cc = ([cn isEqualToString:@"NSCustomView"] || [cn isEqualToString:@"NSClassSwapper"]) ? [self get:@"NSClassName" of:i] : cn; Class k = NSClassFromString(cc) ?: NSClassFromString([self get:@"NSOriginalClassName" of:i] ?: cn);
         if (![k isSubclassOfClass:[NSView class]]) { r = k ? [[k alloc] init] : nil; cache[key] = r ?: [NSNull null]; return r; }			/* a class swapper can stand for a cell or another object that is no view */
         id frameStr = [self get:@"NSFrame" of:i]; CGRect f = frameStr ? ParseRect(frameStr) : CGRectMake(0, 0, ParseSize([self get:@"NSFrameSize" of:i]).width, ParseSize([self get:@"NSFrameSize" of:i]).height);
         NSView *v = [[k alloc] initWithFrame:f]; cache[key] = v; r = v;
@@ -125,13 +248,35 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
             if ([v isKindOfClass:[NSScrollView class]] && [sv isKindOfClass:NSClassFromString(@"NSClipView")]) { NSView *dv = [[sv subviews] firstObject]; if (dv) { [dv removeFromSuperview]; [(NSScrollView *)v setDocumentView:dv]; } continue; }		/* the scroll view has its own clip view */
             [v addSubview:sv];
         }
-        id cell = [self get:@"NSCell" of:i]; id contents = [cell isKindOfClass:[NSDictionary class]] ? cell[@"title"] : nil; (void)contents;
-        if ([v isKindOfClass:[NSButton class]] || [v isKindOfClass:[NSTextField class]]) {
-            NSUInteger ci = [(OpenRef *)[self raw:@"NSCell" of:i] isKindOfClass:[OpenRef class]] ? ((OpenRef *)[self raw:@"NSCell" of:i])->i : NSNotFound;
-            if (ci != NSNotFound) { id t = [self get:@"NSContents" of:ci]; if ([t isKindOfClass:[NSString class]]) { if ([v isKindOfClass:[NSButton class]]) [(NSButton *)v setTitle:t]; else [(NSTextField *)v setStringValue:t]; } }
+        if ([self raw:@"NSTag" of:i] && [v respondsToSelector:@selector(setTag:)]) [(NSControl *)v setTag:[[self raw:@"NSTag" of:i] integerValue]];
+        if ([[self raw:@"NSHidden" of:i] boolValue]) [v setHidden:YES];
+        if ([self raw:@"NSEnabled" of:i] && [v respondsToSelector:@selector(setEnabled:)]) [(NSControl *)v setEnabled:[[self raw:@"NSEnabled" of:i] boolValue]];
+        NSUInteger ci = [self ref:@"NSCell" of:i];
+        NSString *ident = [self get:@"NSReuseIdentifierKey" of:i];
+        if (ident && [v respondsToSelector:@selector(setIdentifier:)]) [v setIdentifier:ident];
+        if ([v isKindOfClass:[NSControl class]] && ci != NSNotFound && [objs[ci][@"c"] isEqualToString:@"NSClassSwapper"]) {		/* a cell class of the application */
+            Class cc = NSClassFromString([self get:@"NSClassName" of:ci] ?: @"");
+            if ([cc isSubclassOfClass:[NSCell class]]) { NSCell *own = [[cc alloc] init]; if (own) [(NSControl *)v setCell:own]; }
+        }
+        if ([v isKindOfClass:[NSPopUpButton class]] && ci != NSNotFound) [self popUp:(NSPopUpButton *)v cell:ci];
+        else if ([v isKindOfClass:[NSButton class]] && ci != NSNotFound) [self button:[(NSButton *)v cell] cell:ci];
+        else if ([v isKindOfClass:[NSTextField class]] && ci != NSNotFound) [self textField:(NSTextField *)v cell:ci];
+        else if ([v isKindOfClass:[NSMatrix class]]) [self matrix:(NSMatrix *)v of:i];
+        else if ([v isKindOfClass:[NSTabView class]]) {
+            id sel = [self get:@"NSSelectedTabViewItem" of:i];
+            for (id sv in [v subviews]) [sv removeFromSuperview];		/* the view of the selected item is also a subview in the archive */
+            for (NSTabViewItem *it in [self get:@"NSTabViewItems" of:i] ?: @[]) if ([it isKindOfClass:[NSTabViewItem class]]) [(NSTabView *)v addTabViewItem:it];
+            if (sel) [(NSTabView *)v selectTabViewItemAtIndex:[(NSTabView *)v indexOfTabViewItem:sel]];
+            [(NSTabView *)v _openShowSelected];
+        } else if ([v isKindOfClass:[NSBox class]]) {
+            id content = [self get:@"NSContentView" of:i]; if ([content isKindOfClass:[NSView class]] && [content superview] != v) [v addSubview:content];
+            if ([self raw:@"NSBoxType" of:i]) [(NSBox *)v setBoxType:[[self raw:@"NSBoxType" of:i] integerValue]];
+            if ([self raw:@"NSTitlePosition" of:i]) [(NSBox *)v setTitlePosition:[[self raw:@"NSTitlePosition" of:i] integerValue]];
         }
         { id doc = [self get:@"NSDocView" of:i]; if ([doc isKindOfClass:[NSView class]]) [v addSubview:doc]; }			/* the clip view holds the document view */
-    } else if ([cn isEqualToString:@"NSNibOutletConnector"] || [cn isEqualToString:@"NSNibControlConnector"] || [cn isEqualToString:@"IBClassReference"]) {
+    } else if ([cn hasPrefix:@"NSNib"] && [cn hasSuffix:@"Connector"]) {
+        r = nil;			/* applied after everything is built */
+    } else if ([cn hasPrefix:@"NSIB"] || [cn isEqualToString:@"IBClassReference"] || [cn isEqualToString:@"NSLayoutConstraint"] || [cn hasSuffix:@"Formatter"] || [cn hasSuffix:@"Cell"]) {
         r = nil;			/* applied after everything is built */
     } else { fprintf(stderr, "open: nib: unknown class %s\n", [cn UTF8String]); }
     cache[key] = r ?: [NSNull null]; return r;
@@ -156,8 +301,32 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         } @catch (NSException *e) { fprintf(stderr, "open: nib: connection %s failed: %s\n", [label UTF8String], [[e reason] UTF8String]); }
     }
     (void)conns;
+    for (NSUInteger j = 0; j < n; j++) {		/* the bindings (NSNibBindingConnector): bind after the outlets, as the controllers' content is an outlet of the owner */
+        if (![objs[j][@"c"] isEqualToString:@"NSNibBindingConnector"]) continue;
+        id src = [self get:@"NSSource" of:j], dst = [self get:@"NSDestination" of:j];
+        NSString *binding = [self get:@"NSBinding" of:j], *kp = [self get:@"NSKeyPath" of:j];
+        if (!src || !dst || !binding || !kp) continue;
+        @try { [src bind:binding toObject:dst withKeyPath:kp options:[self get:@"NSOptions" of:j]]; }
+        @catch (NSException *e) { fprintf(stderr, "open: nib: binding %s failed: %s\n", [binding UTF8String], [[e reason] UTF8String]); }
+    }
+    for (NSUInteger j = 0; j < n; j++) {
+        if (![objs[j][@"c"] isEqualToString:@"NSIBUserDefinedRuntimeAttributesConnector"]) continue;
+        id o = [self get:@"NSObject" of:j]; NSArray *k = [self get:@"NSKeyPaths" of:j], *v = [self get:@"NSValues" of:j];
+        for (NSUInteger x = 0; x < MIN([k count], [v count]); x++) @try { [o setValue:v[x] forKeyPath:k[x]]; } @catch (NSException *e) { }
+    }
+    /* -awakeFromNib: every object the nib made, then File's Owner */
+    for (id o in [cache allValues]) if (o != owner && ![o isKindOfClass:[NSNull class]] && [o respondsToSelector:@selector(awakeFromNib)]) [o awakeFromNib];
+    if ([owner respondsToSelector:@selector(awakeFromNib)]) [owner awakeFromNib];
     for (id vw in [self get:@"NSVisibleWindows" of:root] ?: @[]) if ([vw isKindOfClass:[NSWindow class]]) [vw makeKeyAndOrderFront:nil];
-    NSMutableArray *t = [NSMutableArray new]; for (id v in [cache allValues]) if ([v isKindOfClass:[NSWindow class]] || [v isKindOfClass:[NSMenu class]]) [t addObject:v];
+    /* the top level objects: those whose parent (NSObjectsValues, side by side with NSObjectsKeys) is the root, File's Owner */
+    NSMutableArray *t = [NSMutableArray new];
+    NSArray *keys = [self get:@"NSObjectsKeys" of:root], *parents = [self get:@"NSObjectsValues" of:root];
+    id fileOwner = [self get:@"NSRoot" of:root];
+    for (NSUInteger x = 0; x < MIN([keys count], [parents count]); x++) {
+        id o = keys[x];
+        if (parents[x] != fileOwner || o == fileOwner) continue;
+        if ([o isKindOfClass:[NSView class]] || [o isKindOfClass:[NSWindow class]] || [o isKindOfClass:[NSMenu class]] || [o isKindOfClass:[NSController class]]) [t addObject:o];
+    }
     if (top) *top = t;
     for (id v in [cache allValues]) if ([v isKindOfClass:[NSMenu class]] && [NSApp mainMenu] == nil) { /* the first menu without a super menu is the main menu */ }
     return YES;

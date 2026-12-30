@@ -24,6 +24,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nullable, weak) id target;
 @property (nullable) SEL action;
 @property NSInteger tag;
+@property (nullable, strong) id font;
+@property NSInteger alignment;
+@property NSInteger integerValue;
+@property int intValue;
+@property double doubleValue;
 
 - (BOOL)sendAction:(nullable SEL)action to:(nullable id)target;
 

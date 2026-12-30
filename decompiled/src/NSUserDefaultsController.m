@@ -21,12 +21,43 @@
 
 @implementation _NSUserDefaultsControllerValues {
     __weak NSUserDefaultsController *_controller;
+    NSMutableDictionary *_seen;		/* the keys somebody asked for, with the value shown last (KVO of the bindings) */
+    BOOL _writing;
 }
-- (instancetype)initWithController:(NSUserDefaultsController *)c { if ((self = [super init])) _controller = c; return self; }
-- (id)valueForKey:(NSString *)key { return [_controller _valueForDefaultsKey:key]; }
-- (void)setValue:(id)value forKey:(NSString *)key { [_controller _setValue:value forDefaultsKey:key]; }
-- (id)valueForUndefinedKey:(NSString *)key { return [_controller _valueForDefaultsKey:key]; }
-- (void)setValue:(id)value forUndefinedKey:(NSString *)key { [_controller _setValue:value forDefaultsKey:key]; }
+- (instancetype)initWithController:(NSUserDefaultsController *)c
+{
+    if ((self = [super init])) {
+        _controller = c; _seen = [NSMutableDictionary new];
+        [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(_defaultsChanged:) name:NSUserDefaultsDidChangeNotification object:nil];
+    }
+    return self;
+}
+- (void)dealloc { [[NSNotificationCenter defaultCenter] removeObserver:self]; }
+/* a key written by the application with NSUserDefaults changes what the bound views show */
+- (void)_defaultsChanged:(NSNotification *)n
+{
+    if (_writing) return;
+    for (NSString *key in [_seen allKeys]) {
+        id v = [_controller _valueForDefaultsKey:key] ?: [NSNull null];
+        if ([v isEqual:_seen[key]]) continue;
+        [self willChangeValueForKey:key]; _seen[key] = v; [self didChangeValueForKey:key];
+    }
+}
+- (id)valueForKey:(NSString *)key
+{
+    id v = [_controller _valueForDefaultsKey:key];
+    _seen[key] = v ?: [NSNull null];
+    return v;
+}
+- (void)setValue:(id)value forKey:(NSString *)key
+{
+    BOOL was = _writing; _writing = YES;
+    [self willChangeValueForKey:key];
+    [_controller _setValue:value forDefaultsKey:key];
+    _seen[key] = value ?: [NSNull null];
+    [self didChangeValueForKey:key];
+    _writing = was;
+}
 @end
 
 @implementation NSUserDefaultsController {

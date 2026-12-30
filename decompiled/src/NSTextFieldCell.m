@@ -6,10 +6,17 @@
 #import "NSTextFieldCell.h"
 
 @implementation NSTextFieldCell {
-    NSString *_stringValue;   /* shipping: NSCell _contents via formatter (stage2) */
+    NSString *_stringValue;
+    NSString *_placeholder; id _textColor; BOOL _drawsBg;   /* shipping: NSCell _contents via formatter (stage2) */
 }
 
 - (NSString *)stringValue { return _stringValue ?: @""; }
 - (void)setStringValue:(NSString *)stringValue { _stringValue = [stringValue copy]; }
 
+- (NSString *)placeholderString { return _placeholder; }
+- (void)setPlaceholderString:(NSString *)s { _placeholder = [s copy]; }
+- (id)textColor { return _textColor; }
+- (void)setTextColor:(id)c { _textColor = c; }
+- (BOOL)drawsBackground { return _drawsBg; }
+- (void)setDrawsBackground:(BOOL)f { _drawsBg = f; }
 @end
