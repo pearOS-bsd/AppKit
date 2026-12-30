@@ -20,8 +20,20 @@ static const char *Kind(id v)
     return "other";
 }
 
+static int frames;		/* third argument "frames": the laid out frame of every view */
+static NSString *Item(id v)
+{
+    if (!v) return @"-";
+    NSString *t = [v isKindOfClass:[NSButton class]] && ![v isKindOfClass:[NSPopUpButton class]] ? [(NSButton *)v title] : [v respondsToSelector:@selector(stringValue)] && ![v isKindOfClass:[NSPopUpButton class]] && ![v isKindOfClass:[NSMatrix class]] ? [v stringValue] : @"";
+    if (![v isKindOfClass:[NSView class]]) return NSStringFromClass([v class]);
+    return [NSString stringWithFormat:@"%s'%@'", Kind(v), t.length > 16 ? [t substringToIndex:16] : t];
+}
 static void Walk(NSView *v, int d)
 {
+    if (frames) for (NSLayoutConstraint *c in [v constraints]) if (![NSStringFromClass([c class]) isEqualToString:@"NSContentSizeLayoutConstraint"])
+        printf("C %s.%ld %ld %s.%ld %g @%g\n", Item(c.firstItem).UTF8String, (long)c.firstAttribute, (long)c.relation, Item(c.secondItem).UTF8String, (long)c.secondAttribute, c.constant, (double)c.priority);
+    if (frames) { NSRect f = [v frame]; NSString *t = [v respondsToSelector:@selector(stringValue)] ? [(id)v stringValue] : @""; if ([v isKindOfClass:[NSButton class]] && ![v isKindOfClass:[NSPopUpButton class]]) t = [(NSButton *)v title];
+        Line(d, [NSString stringWithFormat:@"F %s '%@' %g %g %g %g", Kind(v), t.length > 24 ? [t substringToIndex:24] : t, f.origin.x, f.origin.y, f.size.width, f.size.height]); }
     NSString *k = @(Kind(v)), *h = [NSString stringWithFormat:@"%@%@", [v isHidden] ? @" hidden" : @"", [v translatesAutoresizingMaskIntoConstraints] ? @"" : @" autolayout"];
     if ([k isEqualToString:@"NSPopUpButton"]) {
         NSPopUpButton *p = (NSPopUpButton *)v;
@@ -76,6 +88,7 @@ int main(int argc, char **argv)
         BOOL ok = [[NSBundle bundleWithPath:@(argv[1])] loadNibNamed:@(argv[2]) owner:o topLevelObjects:&top];
         printf("loaded %d\n", ok);
         for (id x in top) {
+            if (argc > 3) { frames = 1; if ([x isKindOfClass:[NSWindow class]]) [[x contentView] layoutSubtreeIfNeeded]; }
             if ([x isKindOfClass:[NSWindow class]]) { printf("window '%s'\n", [[x title] UTF8String]); Walk([x contentView], 1); }
             else if ([x isKindOfClass:[NSView class]]) { printf("view\n"); Walk(x, 1); }
         }

@@ -9,6 +9,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "NSView.h"
+#import "NSWindow.h"
 #import "NSTextField.h"
 #import "NSButton.h"
 #import "NSButtonCell.h"
@@ -21,6 +22,10 @@ extern NSString *const NSFontAttributeName;
 @end
 
 typedef struct { CGFloat top, left, bottom, right; } OpenEdgeInsets;
+@interface NSWindow (OpenConstraintWindow)
+- (CGRect)frame;
+- (void)setFrame:(CGRect)frame display:(BOOL)flag;
+@end
 @interface NSView (OpenConstraintItem)
 - (OpenEdgeInsets)alignmentRectInsets;
 - (CGFloat)firstBaselineOffsetFromTop;
@@ -116,7 +121,10 @@ static id Solve(NSView *root, NSArray *views, BOOL fitting, NSMutableArray *adde
     @try {
         CGRect rf = [root frame];
         if (fitting) { Require(added, engine, root, 7, nil, 0, 50); Require(added, engine, root, 8, nil, 0, 50); }
-        else { Require(added, engine, root, 7, nil, rf.size.width, 1000); Require(added, engine, root, 8, nil, rf.size.height, 1000); }
+        else {
+            float stay = [root window] && [[root window] contentView] == root ? 500 : 1000;		/* NSLayoutPriorityWindowSizeStayPut */
+            Require(added, engine, root, 7, nil, rf.size.width, stay); Require(added, engine, root, 8, nil, rf.size.height, stay);
+        }
         for (NSView *v in views) {
             if (v == root) continue;
             if ([v translatesAutoresizingMaskIntoConstraints]) {
@@ -124,7 +132,15 @@ static id Solve(NSView *root, NSArray *views, BOOL fitting, NSMutableArray *adde
                 CGRect f = [v frame], al = Aligned(v, f);
                 PinOrigin(added, engine, v, root, f, 1000);
                 f = al;
-                Require(added, engine, v, 7, nil, MAX(f.size.width, 0), 1000); Require(added, engine, v, 8, nil, MAX(f.size.height, 0), 1000);
+                {		/* a size that follows the superview's (autoresizing; a tab view's item view) stays a relation, so that the constraints inside can size the containers */
+                    NSView *p = [v superview];
+                    NSUInteger mask = [v autoresizingMask];
+                    BOOL tab = [p isKindOfClass:objc_getClass("NSTabView")];
+                    CGSize ps = Aligned(p, [p frame]).size;		/* the variables are alignment rectangles */
+                    BOOL w = tab || (mask & (1 | 2 | 4)) == 2, h = tab || (mask & (8 | 16 | 32)) == 16;
+                    Require(added, engine, v, 7, w ? p : nil, w ? f.size.width - ps.width : MAX(f.size.width, 0), 1000);
+                    Require(added, engine, v, 8, h ? p : nil, h ? f.size.height - ps.height : MAX(f.size.height, 0), 1000);
+                }
                 continue;
             }
             if (!fitting) {		/* what no constraint or content size determines stays where the view is (a nib's design frame) */
@@ -165,6 +181,16 @@ void OpenLayoutTree(NSView *view)
         id engine = Solve(root, views, NO, added);
         if (!engine) break;
         BOOL moved = NO;
+        NSWindow *window = [root window];
+        if (window && [window contentView] == root) {		/* the window takes the size the constraints need, its top left corner stays */
+            CGSize s = CGSizeMake(floor([engine valueForVariable:Variable(root, OpenWidth)] + 0.5), floor([engine valueForVariable:Variable(root, OpenHeight)] + 0.5));
+            CGSize old = [root frame].size;
+            if (!CGSizeEqualToSize(s, old)) {
+                CGRect wf = [window frame];
+                wf.size.width += s.width - old.width; wf.size.height += s.height - old.height; wf.origin.y -= s.height - old.height;
+                [window setFrame:wf display:NO]; [root setFrameSize:s]; moved = YES;
+            }
+        }
         for (NSView *v in views) {		/* parents before children */
             if (v == root || [v translatesAutoresizingMaskIntoConstraints]) continue;
             CGRect f = CGRectMake([engine valueForVariable:Variable(v, OpenMinX)], [engine valueForVariable:Variable(v, OpenMinY)],
@@ -329,7 +355,10 @@ static BOOL IsLabel(NSTextField *t) { return ![t isEditable] && ![t isBezeled]; 
     int c = SizeClass([self font]);
     if (!IsLabel(self)) return CGSizeMake(-1, (double[]){ 19, 22, 24 }[c]);
     CGFloat h = (double[]){ 11, 14, 16 }[c];
-    if ([self frame].size.height >= 2 * h) return CGSizeMake(-1, -1);		/* a wrapping label keeps its frame */
+    /* a label made two lines high or more wraps: no width of its own, and it keeps that height (remembered: a layout pass changes the frame) */
+    NSNumber *tall = objc_getAssociatedObject(self, @selector(intrinsicContentSize));
+    if (!tall && [self frame].size.height > 0) { tall = @([self frame].size.height >= 2 * h ? [self frame].size.height : 0); objc_setAssociatedObject(self, @selector(intrinsicContentSize), tall, OBJC_ASSOCIATION_RETAIN); }
+    if ([tall doubleValue] > 0) return CGSizeMake(-1, [tall doubleValue]);
     return CGSizeMake(t.width, h);
 }
 - (OpenEdgeInsets)alignmentRectInsets { return IsLabel(self) ? (OpenEdgeInsets){ 0, 2, 0, 2 } : (OpenEdgeInsets){ 0, 0, 0, 0 }; }
@@ -364,5 +393,14 @@ static int ButtonKind(NSButton *b)
 @end
 
 @implementation NSMatrix (OpenContentSize)
-- (CGSize)intrinsicContentSize { return [self frame].size; }		/* the size its cells were laid out with */
+/* a column of radio buttons: the widest title (+18), rows of 14 pt 4 pt apart for the small size */
+- (CGSize)intrinsicContentSize
+{
+    CGFloat w = 0; NSInteger rows = [self numberOfRows], cols = [self numberOfColumns];
+    int c = SizeClass([[[self cells] firstObject] font]);
+    CGFloat h = (double[]){ 12, 14, 16 }[c], extra = (double[]){ 16, 18, 22 }[c];
+    for (NSButtonCell *cell in [self cells]) w = MAX(w, TextSize([cell title], [cell font]).width + extra);
+    if (rows < 1 || cols != 1 || !w) return [self frame].size;
+    return CGSizeMake(w, rows * h + (rows - 1) * 4);
+}
 @end

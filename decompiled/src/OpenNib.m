@@ -309,6 +309,14 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
     NSUInteger r = [self ref:key of:i];		/* a safe area guide stands for its view */
     return r == NSNotFound ? nil : cache[[NSString stringWithFormat:@"guide%lu", (unsigned long)r]];
 }
+/* between two views: 8 pt; above one another, two check boxes 6 pt and two regular text fields 10 pt (measured with "V:[a]-[b]") */
+- (double)standardSpacing:(NSView *)a and:(NSView *)b vertical:(BOOL)vertical
+{
+    if (!vertical) return 8;
+    BOOL (^check)(NSView *) = ^BOOL(NSView *v) { if (![v isKindOfClass:[NSButton class]] || [v isKindOfClass:[NSPopUpButton class]]) return NO; NSInteger t = [(NSButtonCell *)[(NSButton *)v cell] _openButtonType]; return t == NSButtonTypeSwitch || t == NSButtonTypeRadio; };
+    BOOL (^field)(NSView *) = ^BOOL(NSView *v) { return [v isKindOfClass:[NSTextField class]] && [(NSTextField *)v isEditable] && [[(NSTextField *)v font] pointSize] >= 12; };
+    return check(a) && check(b) ? 6 : field(a) && field(b) ? 10 : 8;
+}
 - (void)constraints:(NSUInteger)j
 {
     id view = [self decode:j];
@@ -322,7 +330,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         NSInteger y = [[self raw:@"NSSecondAttributeV2" of:i] ?: [self raw:@"NSSecondAttribute" of:i] integerValue];
         double m = [self raw:@"NSMultiplier" of:i] ? [[self get:@"NSMultiplier" of:i] doubleValue] : 1;
         double k = [[self get:@"NSConstantV2" of:i] ?: [self get:@"NSConstant" of:i] doubleValue];
-        if ([[self get:@"NSSymbolicConstant" of:i] isEqual:@"NSSpace"]) k = b && ([a isDescendantOf:b] || [b isDescendantOf:a]) ? 20 : 8;
+        if ([[self get:@"NSSymbolicConstant" of:i] isEqual:@"NSSpace"]) k = b && ([a isDescendantOf:b] || [b isDescendantOf:a]) ? 20 : [self standardSpacing:a and:b vertical:x == 3 || x == 4 || (x >= 10 && x <= 12)];
         @try {
             id c = [objc_getClass("NSLayoutConstraint") constraintWithItem:a attribute:x relatedBy:[[self raw:@"NSRelation" of:i] integerValue] toItem:b attribute:b ? y : 0 multiplier:m constant:k];
             if ([self raw:@"NSPriority" of:i]) [c setPriority:[[self get:@"NSPriority" of:i] floatValue]];
@@ -363,6 +371,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         for (NSUInteger x = 0; x < MIN([k count], [v count]); x++) @try { [o setValue:v[x] forKeyPath:k[x]]; } @catch (NSException *e) { }
     }
     for (NSUInteger j = 0; j < n; j++) if ([self raw:@"NSViewConstraints" of:j]) [self constraints:j];
+    for (id o in [cache allValues]) if ([o isKindOfClass:[NSTabView class]]) [(NSTabView *)o _openShowSelected];		/* the tab view may have been sized after its item view */
     /* -awakeFromNib: every object the nib made, then File's Owner */
     for (id o in [cache allValues]) if (o != owner && ![o isKindOfClass:[NSNull class]] && [o respondsToSelector:@selector(awakeFromNib)]) [o awakeFromNib];
     if ([owner respondsToSelector:@selector(awakeFromNib)]) [owner awakeFromNib];

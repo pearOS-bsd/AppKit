@@ -167,7 +167,10 @@ static char kSV, kSMin, kSMax;
 
 /* ---- tab view: the tabs as a segmented row at the top, the view of the selected item below ---- */
 @implementation NSTabView (OpenControls)
-- (CGRect)contentRect { CGRect b = [self bounds]; return CGRectMake(7, 10, b.size.width - 14, b.size.height - 43); }
+/* flipped, the content 10 pt in from the sides and 33 pt from the top, alignment insets {6, 7, 10, 7} (measured on macOS) */
+- (BOOL)isFlipped { return YES; }
+- (NSEdgeInsets)alignmentRectInsets { NSEdgeInsets i = { 6, 7, 10, 7 }; return i; }
+- (CGRect)contentRect { CGRect b = [self bounds]; return CGRectMake(10, 33, b.size.width - 20, b.size.height - 46); }
 - (void)_openShowSelected
 {
     NSTabViewItem *sel = [self selectedTabViewItem];
@@ -182,7 +185,7 @@ static char kSV, kSMin, kSMax;
     CGFloat total = 0, x = 0, w = 0;
     NSInteger n = [self numberOfTabViewItems];
     for (NSInteger k = 0; k < n; k++) { CGFloat tw = [[[self tabViewItemAtIndex:k] label] sizeWithAttributes:at].width + 24; if (k < i) x += tw; if (k == i) w = tw; total += tw; }
-    return CGRectMake((b.size.width - total) / 2 + x, b.size.height - 27, w, 22);
+    return CGRectMake((b.size.width - total) / 2 + x, 6, w, 22);		/* from the top: flipped */
 }
 - (void)drawRect:(CGRect)dirty
 {
