@@ -3,7 +3,7 @@
  *
  * Every property is backed by the attributes dictionary under its NSPrint* key.
  * A fresh instance seeds the AppKit defaults (US Letter 612x792, portrait,
- * scaling 1.0, 72pt margins, horizontally centered). sharedPrintInfo is the
+ * scaling 1.0, 72pt side and 90pt top and bottom margins, centered, test/print_probe.m). sharedPrintInfo is the
  * process default. The print operation and the PMPrintSettings bridge are stage2.
  */
 #import "NSPrintInfo.h"
@@ -16,7 +16,7 @@ static NSString * const kLeftMargin  = @"NSLeftMargin";
 static NSString * const kRightMargin = @"NSRightMargin";
 static NSString * const kTopMargin   = @"NSTopMargin";
 static NSString * const kBottomMargin= @"NSBottomMargin";
-static NSString * const kHCentered   = @"NSHorizonallyCentered";
+static NSString * const kHCentered   = @"NSHorizontallyCentered";
 static NSString * const kVCentered   = @"NSVerticallyCentered";
 
 static NSPrintInfo *sSharedPrintInfo = nil;
@@ -37,10 +37,13 @@ static NSPrintInfo *sSharedPrintInfo = nil;
         _attributes[kScaling] = @1.0;
         _attributes[kLeftMargin] = @72.0;
         _attributes[kRightMargin] = @72.0;
-        _attributes[kTopMargin] = @72.0;
-        _attributes[kBottomMargin] = @72.0;
+        _attributes[kTopMargin] = @90.0;
+        _attributes[kBottomMargin] = @90.0;
         _attributes[kHCentered] = @YES;
-        _attributes[kVCentered] = @NO;
+        _attributes[kVCentered] = @YES;
+        _attributes[@"NSHorizonalPagination"] = @2;		/* clip; vertical: automatic */
+        _attributes[@"NSVerticalPagination"] = @0;
+        _attributes[@"NSJobDisposition"] = @"NSPrintSpoolJob";
         if (attributes) [_attributes addEntriesFromDictionary:attributes];
     }
     return self;
@@ -79,6 +82,13 @@ static NSPrintInfo *sSharedPrintInfo = nil;
 - (void)setHorizontallyCentered:(BOOL)v { _attributes[kHCentered] = @(v); }
 - (BOOL)isVerticallyCentered { return [_attributes[kVCentered] boolValue]; }
 - (void)setVerticallyCentered:(BOOL)v { _attributes[kVCentered] = @(v); }
+
+- (NSString *)jobDisposition { return _attributes[@"NSJobDisposition"]; }
+- (void)setJobDisposition:(NSString *)v { _attributes[@"NSJobDisposition"] = [v copy]; }
+- (NSUInteger)horizontalPagination { return [_attributes[@"NSHorizonalPagination"] unsignedIntegerValue]; }
+- (void)setHorizontalPagination:(NSUInteger)v { _attributes[@"NSHorizonalPagination"] = @(v); }
+- (NSUInteger)verticalPagination { return [_attributes[@"NSVerticalPagination"] unsignedIntegerValue]; }
+- (void)setVerticalPagination:(NSUInteger)v { _attributes[@"NSVerticalPagination"] = @(v); }
 
 - (id)copyWithZone:(NSZone *)zone { return [[NSPrintInfo alloc] initWithDictionary:_attributes]; }
 

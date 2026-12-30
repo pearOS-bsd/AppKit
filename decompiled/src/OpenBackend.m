@@ -95,6 +95,8 @@ static void OpenDrawViewIn(NSView *v, CGContextRef cg, BOOL parentDown, const CG
     CGContextRestoreGState(cg);
 }
 static void OpenDrawView(NSView *v, CGContextRef cg) { OpenDrawViewIn(v, cg, NO, NULL); }
+/* a page of a printed view (OpenPrint.m): the context is already turned the way the view is */
+void OpenDrawViewTreePrint(NSView *v, CGContextRef cg, CGRect rect) { OpenDrawViewIn(v, cg, [v isFlipped], &rect); }
 
 /* a view and its subviews into a context the caller made (OpenDrawing.m: -displayRectIgnoringOpacity:inContext:) */
 void OpenDrawViewTree(NSView *v, CGContextRef cg) { OpenDrawView(v, cg); }

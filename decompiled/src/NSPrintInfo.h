@@ -43,6 +43,9 @@ typedef NS_ENUM(NSInteger, NSPaperOrientation) {
 @property CGFloat bottomMargin;
 @property (getter=isHorizontallyCentered) BOOL horizontallyCentered;
 @property (getter=isVerticallyCentered) BOOL verticallyCentered;
+@property (copy) NSString *jobDisposition;
+@property NSUInteger horizontalPagination;
+@property NSUInteger verticalPagination;
 
 @end
 

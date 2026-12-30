@@ -12,9 +12,9 @@ int main(void)
         CHECK(pi.paperSize.width == 612 && pi.paperSize.height == 792, "default US Letter 612x792");
         CHECK(pi.orientation == NSPaperOrientationPortrait, "default portrait");
         CHECK(pi.scalingFactor == 1.0, "default scaling 1.0");
-        CHECK(pi.leftMargin == 72 && pi.topMargin == 72, "default 1-inch margins");
+        CHECK(pi.leftMargin == 72 && pi.topMargin == 90, "default margins");
         CHECK(pi.isHorizontallyCentered, "horizontally centered by default");
-        CHECK(!pi.isVerticallyCentered, "not vertically centered by default");
+        CHECK(pi.isVerticallyCentered, "vertically centered by default");
 
         pi.paperSize = CGSizeMake(595, 842);   /* A4 */
         pi.orientation = NSPaperOrientationLandscape;

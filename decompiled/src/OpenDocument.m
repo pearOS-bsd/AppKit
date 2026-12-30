@@ -262,15 +262,16 @@ extern void OpenWindowDisplay(NSWindow *w);
     [self _openSaveTo:[self fileURL] type:([[self fileType] isEqualToString:@"public.text"] ? @"public.plain-text" : ([self fileType] ?: @"")) op:0];
 }
 - (void)revertDocumentToSaved:(id)sender { }
-- (void)printDocument:(id)sender { }
 - (BOOL)validateMenuItem:(NSMenuItem *)it
 {
     SEL a = [it action];
-    if (a == @selector(printDocument:) || a == @selector(runPageLayout:)) return NO;
+    if (a == @selector(runPageLayout:)) return NO;
     if (a == @selector(revertDocumentToSaved:)) return [self fileURL] != nil;
     return YES;
 }
 - (void)runPageLayout:(id)sender { }
+- (void)setPrintInfo:(id)info { objc_setAssociatedObject(self, @selector(printInfo), [info copy], OBJC_ASSOCIATION_RETAIN); }
+- (id)printInfo { return objc_getAssociatedObject(self, @selector(printInfo)) ?: [NSClassFromString(@"NSPrintInfo") performSelector:@selector(sharedPrintInfo)]; }
 @end
 
 /* ---- the rest of the document controller / application API programs call at launch ---- */

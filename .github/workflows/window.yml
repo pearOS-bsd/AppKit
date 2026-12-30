@@ -3,7 +3,7 @@ name: window
 # the same way as for the Mac VM), the pixels diffed.  x86_64 = the architecture of the Mac VM.
 on:
   push:
-    paths: ['decompiled/src/**', 'decompiled/test/probe_compat.h', 'decompiled/test/window_hello.m', 'decompiled/test/window_probe.m', 'decompiled/test/display_probe.m', 'decompiled/test/nib_probe.m', 'decompiled/test/font_probe.m', 'decompiled/test/constraint_probe.m', 'decompiled/test/find_probe.m', 'decompiled/test/ruler_probe.m', 'decompiled/test/notes_probe.m', 'decompiled/test/autosave_probe.m', 'decompiled/test/layout_probe.m', 'tools/pixeldiff.py', 'tools/cgfill_probe.c', '.github/workflows/window.yml']
+    paths: ['decompiled/src/**', 'decompiled/test/probe_compat.h', 'decompiled/test/window_hello.m', 'decompiled/test/window_probe.m', 'decompiled/test/display_probe.m', 'decompiled/test/nib_probe.m', 'decompiled/test/font_probe.m', 'decompiled/test/constraint_probe.m', 'decompiled/test/find_probe.m', 'decompiled/test/ruler_probe.m', 'decompiled/test/print_probe.m', 'decompiled/test/notes_probe.m', 'decompiled/test/autosave_probe.m', 'decompiled/test/layout_probe.m', 'tools/pixeldiff.py', 'tools/cgfill_probe.c', '.github/workflows/window.yml']
   workflow_dispatch:
 jobs:
   compare:
@@ -122,6 +122,16 @@ jobs:
           res/rl_apple 2>/dev/null | sed 's/ clip .*//' > res/rl-apple.txt
           res/rl_ours 2>/dev/null | sed 's/ clip .*//' > res/rl-ours.txt
           diff res/rl-apple.txt res/rl-ours.txt
+        continue-on-error: true
+      - name: The print probe (printing to a PDF file, page geometry)
+        run: |
+          clang -arch x86_64 -fobjc-arc -Wno-everything -o res/pr_apple appkit-src/decompiled/test/print_probe.m -framework Cocoa
+          clang -arch x86_64 -fobjc-arc -Wno-everything -o res/pr_ours appkit-src/decompiled/test/print_probe.m -Iappkit-src/decompiled/src out/AppKit -Wl,-undefined,dynamic_lookup -framework Foundation -framework CoreGraphics
+          install_name_tool -change /open/AppKit $PWD/out/AppKit res/pr_ours
+          codesign -f -s - res/pr_ours
+          res/pr_apple 2>/dev/null > res/pr-apple.txt
+          res/pr_ours 2>/dev/null > res/pr-ours.txt
+          diff res/pr-apple.txt res/pr-ours.txt
         continue-on-error: true
       - name: CoreGraphics fill rounding
         run: |

@@ -87,8 +87,11 @@ static NSUInteger TK2Index(OpenTV *o, CGPoint p)
 }
 static NSUInteger Len(OpenTV *o) { return ((U0)objc_msgSend)(o->ts, SEL_("length")); }
 static NSString *Str(OpenTV *o) { return ((ID0)objc_msgSend)(o->ts, SEL_("string")); }
+/* paper is white: black text and no background */
+static BOOL Printing(void) { return [NSClassFromString(@"NSPrintOperation") performSelector:@selector(currentOperation)] != nil; }
 static NSColor *TextColorFor(NSView *v)		/* white on the dark theme; black on a window whose own background is light (a note) */
 {
+    if (Printing()) return [NSColor colorWithCalibratedRed:0 green:0 blue:0 alpha:1];
     id bg = [[v window] performSelector:@selector(backgroundColor)]; CGFloat r = 0, g = 0, b = 0, a = 0;
     if ([bg respondsToSelector:@selector(getRed:green:blue:alpha:)]) { [bg getRed:&r green:&g blue:&b alpha:&a]; if (a > 0.5 && 0.299 * r + 0.587 * g + 0.114 * b > 0.6) return [NSColor colorWithCalibratedRed:0.1 green:0.1 blue:0.1 alpha:1]; }
     return [NSColor colorWithCalibratedRed:1 green:1 blue:1 alpha:0.85];
@@ -122,7 +125,7 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
     CGContextRef cg = [[NSGraphicsContext currentContext] CGContext]; if (!cg) return;
     OpenTV *o = TV(self); CGRect b = [self bounds];
     if ([self isRulerVisible] && [self respondsToSelector:NSSelectorFromString(@"updateRuler")]) [self performSelector:NSSelectorFromString(@"updateRuler")];		/* follows the selection */
-    if ([self drawsBackground]) { id bc = [self backgroundColor]; BOOL wbg = [[[self window] performSelector:@selector(backgroundColor)] respondsToSelector:@selector(CGColor)];		/* no colour of its own over a window that has one (a note): the window shows through */
+    if ([self drawsBackground] && !Printing()) { id bc = [self backgroundColor]; BOOL wbg = [[[self window] performSelector:@selector(backgroundColor)] respondsToSelector:@selector(CGColor)];		/* no colour of its own over a window that has one (a note): the window shows through */
         if ([bc respondsToSelector:@selector(CGColor)]) { CGContextSetFillColorWithColor(cg, [bc CGColor]); CGContextFillRect(cg, b); } else if (!wbg) { CGContextSetRGBFillColor(cg, 23 / 255.0, 24 / 255.0, 25 / 255.0, 1); CGContextFillRect(cg, b); } }
     CGContextSaveGState(cg); CGContextClipToRect(cg, b); CGContextTranslateCTM(cg, 0, -o->off);
     CGSize sz = CGSizeMake(b.size.width - 2 * kInsetX, 1e7);
@@ -139,12 +142,12 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
         id cm = ((ID0)objc_msgSend)(o->tlm, SEL_("textContentManager")); id dr = ((ID0)objc_msgSend)(cm, SEL_("documentRange")); id loc = ((ID0)objc_msgSend)(dr, SEL_("location"));
         CGContextTranslateCTM(cg, org.x, org.y);
         if (getenv("OPEN_DEBUG") && Len(o)) { id fg = ((id(*)(id, SEL, id, NSUInteger, NSRange *))objc_msgSend)(o->ts, SEL_("attribute:atIndex:effectiveRange:"), @"NSColor", 0, NULL); fprintf(stderr, "open: first char colour attr %s %s; textColor %s\n", fg ? class_getName([fg class]) : "none", fg ? [[fg description] UTF8String] : "", [[[NSColor performSelector:@selector(textColor)] description] UTF8String]); }
-        CGContextSetRGBFillColor(cg, 1, 1, 1, 0.85); CGContextSetRGBStrokeColor(cg, 1, 1, 1, 0.85);		/* text without a colour attribute is drawn with the fill colour of the context: the text colour of the dark appearance */
-        if (o->sel.length) { CGContextSetRGBFillColor(cg, 63 / 255.0, 96 / 255.0, 130 / 255.0, 1); for (NSValue *v in TK2Rects(o, o->sel, 1)) { CGRect r; [v getValue:&r]; CGContextFillRect(cg, r); } }
+        CGFloat ink = Printing() ? 0 : 1; CGContextSetRGBFillColor(cg, ink, ink, ink, 0.85); CGContextSetRGBStrokeColor(cg, ink, ink, ink, 0.85);		/* text without a colour attribute is drawn with the fill colour of the context: the text colour of the dark appearance */
+        if (!Printing() && o->sel.length) { CGContextSetRGBFillColor(cg, 63 / 255.0, 96 / 255.0, 130 / 255.0, 1); for (NSValue *v in TK2Rects(o, o->sel, 1)) { CGRect r; [v getValue:&r]; CGContextFillRect(cg, r); } }
         __block CGFloat ycur = 0;
         BOOL (^blk)(id) = ^BOOL(id frag) { CGRect fr = ((RectFn)objc_msgSend_stret)(frag, SEL_("layoutFragmentFrame")); if (getenv("OPEN_DEBUG")) { fprintf(stderr, "open: fragment %g,%g %gx%g\n", fr.origin.x, fr.origin.y, fr.size.width, fr.size.height); id el = ((ID0)objc_msgSend)(frag, SEL_("textElement")); id as = [el respondsToSelector:SEL_("attributedString")] ? ((ID0)objc_msgSend)(el, SEL_("attributedString")) : nil; if ([as length]) fprintf(stderr, "open: attrs %s\n", [[[as attributesAtIndex:0 effectiveRange:NULL] description] UTF8String]); } CGFloat y = fr.origin.y < ycur ? ycur : fr.origin.y; ((void(*)(id, SEL, CGPoint, CGContextRef))objc_msgSend)(frag, SEL_("drawAtPoint:inContext:"), CGPointMake(fr.origin.x, y), cg); ycur = y + fr.size.height; return YES; };	/* a fragment whose frame says y = 0 under an earlier one is put below it */
         ((id(*)(id, SEL, id, NSUInteger, id))objc_msgSend)(o->tlm, SEL_("enumerateTextLayoutFragmentsFromLocation:options:usingBlock:"), loc, 2 /* ensures layout */, blk);
-        if ([[self window] firstResponder] == self && !o->sel.length) { NSArray *cr = TK2Rects(o, o->sel, 0); CGRect r = CGRectMake(0, 0, 0, 16); if ([cr count]) [cr[0] getValue:&r]; CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, CGRectMake(r.origin.x, r.origin.y, 1.5, r.size.height > 0 ? r.size.height : 16)); }
+        if (!Printing() && [[self window] firstResponder] == self && !o->sel.length) { NSArray *cr = TK2Rects(o, o->sel, 0); CGRect r = CGRectMake(0, 0, 0, 16); if ([cr count]) [cr[0] getValue:&r]; CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, CGRectMake(r.origin.x, r.origin.y, 1.5, r.size.height > 0 ? r.size.height : 16)); }
         CGContextRestoreGState(cg);
         return;
     }
@@ -156,7 +159,7 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
         for (NSUInteger i = 0; rects && i < n; i++) CGContextFillRect(cg, CGRectOffset(rects[i], org.x, org.y));
     }
     ((void(*)(id, SEL, NSRange, CGPoint))objc_msgSend)(o->lm, SEL_("drawGlyphsForGlyphRange:atPoint:"), gr, org);
-    if ([[self window] firstResponder] == self && !o->sel.length) {		/* the caret */
+    if (!Printing() && [[self window] firstResponder] == self && !o->sel.length) {		/* the caret */
         CGRect c = [self _openCaretRect];
         CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, c);
     }
