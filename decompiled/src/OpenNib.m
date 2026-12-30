@@ -260,7 +260,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         }
         if ([self raw:@"NSTag" of:i] && [v respondsToSelector:@selector(setTag:)]) [(NSControl *)v setTag:[[self raw:@"NSTag" of:i] integerValue]];
         if ([[self raw:@"NSHidden" of:i] boolValue]) [v setHidden:YES];
-        if ([[self raw:@"NSDoNotTranslateAutoresizingMask" of:i] boolValue]) [v setTranslatesAutoresizingMaskIntoConstraints:NO];
+        if ([self raw:@"NSDoNotTranslateAutoresizingMask" of:i]) [v setTranslatesAutoresizingMaskIntoConstraints:NO];		/* the key alone says it: AppKit writes it with either value (test/nib_probe.m) */
         { NSUInteger g = [self ref:@"IBNSSafeAreaLayoutGuide" of:i]; if (g != NSNotFound) cache[[NSString stringWithFormat:@"guide%lu", (unsigned long)g]] = v; }
         for (int o = 0; o < 2; o++) {		/* "{horizontal, vertical}" */
             id s = [self get:o ? @"NSAntiCompressionPriority" : @"NSHuggingPriority" of:i]; double p[2];

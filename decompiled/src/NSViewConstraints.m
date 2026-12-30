@@ -13,12 +13,18 @@
 #import "NSButton.h"
 #import "NSButtonCell.h"
 #import "NSFont.h"
+#import "NSMatrix.h"
+#import "NSPopUpButton.h"
 extern NSString *const NSFontAttributeName;
 @interface NSString (OpenContentText)
 - (CGSize)sizeWithAttributes:(NSDictionary *)attributes;
 @end
 
+typedef struct { CGFloat top, left, bottom, right; } OpenEdgeInsets;
 @interface NSView (OpenConstraintItem)
+- (OpenEdgeInsets)alignmentRectInsets;
+- (CGFloat)firstBaselineOffsetFromTop;
+- (CGFloat)lastBaselineOffsetFromBottom;
 - (BOOL)translatesAutoresizingMaskIntoConstraints;
 - (CGSize)intrinsicContentSize;
 - (float)contentHuggingPriorityForOrientation:(NSInteger)o;
@@ -28,6 +34,7 @@ extern NSString *const NSFontAttributeName;
 @interface NSObject (OpenAutoLayoutEngine)
 - (void)addVariable:(id)variable coefficient:(double)coefficient;
 - (double)valueForVariable:(id)variable;
+- (void)incrementConstant:(double)c;
 - (BOOL)optimize;
 - (void)_addToEngine:(id)engine;
 - (void)_removeFromEngine:(id)engine;
@@ -41,6 +48,17 @@ extern NSString *const NSFontAttributeName;
 
 enum { OpenMinX, OpenMinY, OpenWidth, OpenHeight };
 static char kConstraints, kNoTranslate, kVariables, kEngine, kHugging, kCompression;
+
+static CGRect Aligned(NSView *v, CGRect f)
+{
+    OpenEdgeInsets i = [v alignmentRectInsets];
+    return CGRectMake(f.origin.x + i.left, f.origin.y + ([[v superview] isFlipped] ? i.top : i.bottom), f.size.width - i.left - i.right, f.size.height - i.top - i.bottom);
+}
+static CGRect Unaligned(NSView *v, CGRect r)
+{
+    OpenEdgeInsets i = [v alignmentRectInsets];
+    return CGRectMake(r.origin.x - i.left, r.origin.y - ([[v superview] isFlipped] ? i.top : i.bottom), r.size.width + i.left + i.right, r.size.height + i.top + i.bottom);
+}
 
 static id Variable(NSView *v, int which)
 {
@@ -78,7 +96,7 @@ static void PinOrigin(NSMutableArray *added, id engine, NSView *v, NSView *root,
 {
     double top = 0, left = 0;
     for (NSView *w = v; w != root && [w superview]; w = [w superview]) {
-        CGRect f = w == v ? frame : [w frame];
+        CGRect f = w == v ? Aligned(v, frame) : Aligned(w, [w frame]);
         top += [[w superview] isFlipped] ? f.origin.y : [[w superview] frame].size.height - f.origin.y - f.size.height;
         left += f.origin.x;
     }
@@ -103,14 +121,15 @@ static id Solve(NSView *root, NSArray *views, BOOL fitting, NSMutableArray *adde
             if (v == root) continue;
             if ([v translatesAutoresizingMaskIntoConstraints]) {
                 if (fitting) continue;
-                CGRect f = [v frame];
+                CGRect f = [v frame], al = Aligned(v, f);
                 PinOrigin(added, engine, v, root, f, 1000);
+                f = al;
                 Require(added, engine, v, 7, nil, MAX(f.size.width, 0), 1000); Require(added, engine, v, 8, nil, MAX(f.size.height, 0), 1000);
                 continue;
             }
             if (!fitting) {		/* what no constraint or content size determines stays where the view is (a nib's design frame) */
-                CGRect f = [v frame];
-                PinOrigin(added, engine, v, root, f, 1);
+                CGRect f = Aligned(v, [v frame]);
+                PinOrigin(added, engine, v, root, [v frame], 1);
                 Require(added, engine, v, 7, nil, MAX(f.size.width, 0), 1); Require(added, engine, v, 8, nil, MAX(f.size.height, 0), 1);
             }
             CGSize s = [v respondsToSelector:@selector(intrinsicContentSize)] ? [v intrinsicContentSize] : CGSizeMake(-1, -1);
@@ -151,6 +170,7 @@ void OpenLayoutTree(NSView *view)
             CGRect f = CGRectMake([engine valueForVariable:Variable(v, OpenMinX)], [engine valueForVariable:Variable(v, OpenMinY)],
                                   [engine valueForVariable:Variable(v, OpenWidth)], [engine valueForVariable:Variable(v, OpenHeight)]);
             f = CGRectMake(floor(f.origin.x + 0.5), floor(f.origin.y + 0.5), floor(f.size.width + 0.5), floor(f.size.height + 0.5));		/* whole points */
+            f = Unaligned(v, f);
             if (!CGRectEqualToRect(f, [v frame])) { [v setFrame:f]; moved = YES; [v setNeedsDisplay:YES]; }
         }
         Discard(engine, views, added);
@@ -233,6 +253,8 @@ void OpenLayoutTree(NSView *view)
             [e addVariable:Variable(v, OpenHeight) coefficient:-k];
         }
     }
+    if (attribute == 12) [e incrementConstant:k * [self firstBaselineOffsetFromTop]];
+    if (attribute == 11) [e incrementConstant:-k * [self lastBaselineOffsetFromBottom]];
     if (attribute == 4 || attribute == 11) [e addVariable:Variable(self, OpenHeight) coefficient:k];
     if (attribute == 10) [e addVariable:Variable(self, OpenHeight) coefficient:k * 0.5];
     return YES;		/* NO makes the constraint fail to lower */
@@ -261,6 +283,9 @@ ANCHOR(lastBaselineAnchor, "NSLayoutYAxisAnchor", 11)
 ANCHOR(firstBaselineAnchor, "NSLayoutYAxisAnchor", 12)
 
 - (CGSize)intrinsicContentSize { return CGSizeMake(-1, -1); }		/* NSViewNoIntrinsicMetric */
+- (OpenEdgeInsets)alignmentRectInsets { return (OpenEdgeInsets){ 0, 0, 0, 0 }; }
+- (CGFloat)firstBaselineOffsetFromTop { return 0; }
+- (CGFloat)lastBaselineOffsetFromBottom { return 0; }
 
 /* ---- the priorities of the content size ---- */
 - (float)contentHuggingPriorityForOrientation:(NSInteger)o { return [objc_getAssociatedObject(self, &kHugging)[@(o)] ?: @250 floatValue]; }
@@ -287,30 +312,57 @@ static void SetPriority(NSView *v, const char *key, float p, NSInteger o)
 }
 @end
 
-/* ---- the content sizes of the controls, as measured on macOS for the system font (test/constraint_probe.m): a label is its
- * text, a check box or radio button 22 pt more, a push button 24 pt more and 24 pt high; an editable field has no width ---- */
+/* ---- the content sizes, baselines and alignment insets of the controls, as measured on macOS with the system font for the three
+ * control sizes (test/constraint_probe.m): the engine places alignment rectangles; a label's frame is 2 pt wider on each side ---- */
 static CGSize TextSize(NSString *s, NSFont *f)
 {
     CGSize t = [s sizeWithAttributes:@{ NSFontAttributeName: f ?: [NSFont systemFontOfSize:13] }];
     return CGSizeMake(ceil(t.width), ceil(t.height));
 }
+static int SizeClass(NSFont *f) { double p = f ? [f pointSize] : 13; return p < 10 ? 0 : p < 12 ? 1 : 2; }		/* mini, small, regular */
+static BOOL IsLabel(NSTextField *t) { return ![t isEditable] && ![t isBezeled]; }
+
 @implementation NSTextField (OpenContentSize)
 - (CGSize)intrinsicContentSize
 {
     CGSize t = TextSize([self stringValue], [self font]);
-    if ([self isEditable]) return CGSizeMake(-1, t.height + 8);
-    if ([self frame].size.height >= 2 * t.height) return CGSizeMake(-1, -1);		/* a wrapping label keeps its frame */
-    return t;
+    int c = SizeClass([self font]);
+    if (!IsLabel(self)) return CGSizeMake(-1, (double[]){ 19, 22, 24 }[c]);
+    CGFloat h = (double[]){ 11, 14, 16 }[c];
+    if ([self frame].size.height >= 2 * h) return CGSizeMake(-1, -1);		/* a wrapping label keeps its frame */
+    return CGSizeMake(t.width, h);
 }
+- (OpenEdgeInsets)alignmentRectInsets { return IsLabel(self) ? (OpenEdgeInsets){ 0, 2, 0, 2 } : (OpenEdgeInsets){ 0, 0, 0, 0 }; }
+- (CGFloat)firstBaselineOffsetFromTop { int c = SizeClass([self font]); return IsLabel(self) ? (double[]){ 10, 11, 13 }[c] : (double[]){ 13, 15, 17 }[c]; }
+- (CGFloat)lastBaselineOffsetFromBottom { int c = SizeClass([self font]); return IsLabel(self) ? (double[]){ 2, 3, 3 }[c] : (double[]){ 6, 7, 7 }[c]; }
 @end
+
+enum { OpenPush, OpenCheck, OpenPopUp };
+static int ButtonKind(NSButton *b)
+{
+    if ([b isKindOfClass:objc_getClass("NSPopUpButton")]) return OpenPopUp;
+    NSInteger type = [(NSButtonCell *)[b cell] _openButtonType];
+    return type == NSButtonTypeSwitch || type == NSButtonTypeRadio ? OpenCheck : OpenPush;
+}
 @implementation NSButton (OpenContentSize)
 - (CGSize)intrinsicContentSize
 {
-    NSString *title = [self title];
-    if (![title length]) return CGSizeMake(-1, -1);
-    CGSize t = TextSize(title, [[self cell] font]);
-    NSInteger type = [(NSButtonCell *)[self cell] _openButtonType];
-    if (type == NSButtonTypeSwitch || type == NSButtonTypeRadio) return CGSizeMake(t.width + 22, t.height);
-    return CGSizeMake(t.width + 24, 24);
+    int k = ButtonKind(self), c = SizeClass([[self cell] font]);
+    NSString *title = k == OpenPopUp ? nil : [self title];
+    if (k != OpenPopUp && ![title length]) return CGSizeMake(-1, -1);
+    CGFloat extra = (double[3][3]){ { 16, 20, 24 }, { 16, 18, 22 }, { 32, 40, 48 } }[k][c];
+    CGFloat h = (double[3][3]){ { 16, 20, 24 }, { 12, 14, 16 }, { 16, 20, 24 } }[k][c];
+    if (k == OpenPopUp) {		/* wide enough for the longest item */
+        CGFloat w = 0;
+        for (NSString *s in [(id)self itemTitles]) w = MAX(w, TextSize(s, [[self cell] font]).width);
+        return CGSizeMake(w + extra, h);
+    }
+    return CGSizeMake(TextSize(title, [[self cell] font]).width + extra, h);
 }
+- (CGFloat)firstBaselineOffsetFromTop { return (double[3][3]){ { 12, 14, 17 }, { 9.5, 11, 13 }, { 11.5, 13.5, 16.5 } }[ButtonKind(self)][SizeClass([[self cell] font])]; }
+- (CGFloat)lastBaselineOffsetFromBottom { return (double[3][3]){ { 4, 6, 7 }, { 2.5, 3, 3 }, { 4.5, 6, 7 } }[ButtonKind(self)][SizeClass([[self cell] font])]; }
+@end
+
+@implementation NSMatrix (OpenContentSize)
+- (CGSize)intrinsicContentSize { return [self frame].size; }		/* the size its cells were laid out with */
 @end

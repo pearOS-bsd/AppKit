@@ -68,6 +68,24 @@ int main(void)
                    k.intrinsicContentSize.width, k.intrinsicContentSize.height, r.intrinsicContentSize.width, r.intrinsicContentSize.height);
         }
 
+        /* sizes, baselines and insets by control size, and a label next to a field on one baseline */
+        for (NSNumber *z in @[@9, @11, @13]) {
+            NSFont *f = [NSFont systemFontOfSize:z.doubleValue];
+            NSTextField *l = [NSTextField labelWithString:@"Text"], *ed = [NSTextField textFieldWithString:@"Text"];
+            l.font = f; ed.font = f;
+            printf("%g: label %g %g first %g last %g inset %g field h %g first %g last %g\n", z.doubleValue, l.intrinsicContentSize.width, l.intrinsicContentSize.height, l.firstBaselineOffsetFromTop, l.lastBaselineOffsetFromBottom, l.alignmentRectInsets.left,
+                   ed.intrinsicContentSize.height, ed.firstBaselineOffsetFromTop, ed.lastBaselineOffsetFromBottom);
+            NSView *row = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 300, 60)];
+            [l setTranslatesAutoresizingMaskIntoConstraints:NO]; [ed setTranslatesAutoresizingMaskIntoConstraints:NO];
+            [row addSubview:l]; [row addSubview:ed];
+            [NSLayoutConstraint activateConstraints:@[
+                [l.leadingAnchor constraintEqualToAnchor:row.leadingAnchor constant:20], [l.topAnchor constraintEqualToAnchor:row.topAnchor constant:20],
+                [ed.leadingAnchor constraintEqualToAnchor:l.trailingAnchor constant:8], [ed.trailingAnchor constraintEqualToAnchor:row.trailingAnchor constant:-20],
+                [ed.firstBaselineAnchor constraintEqualToAnchor:l.firstBaselineAnchor] ]];
+            [row layoutSubtreeIfNeeded];
+            Show(@"row", @[l, ed]);
+        }
+
         /* a view that keeps its autoresizing mask next to constrained ones */
         NSView *m = [[NSView alloc] initWithFrame:NSMakeRect(5, 5, 40, 40)];
         m.autoresizingMask = NSViewWidthSizable;

@@ -22,7 +22,7 @@ static const char *Kind(id v)
 
 static void Walk(NSView *v, int d)
 {
-    NSString *k = @(Kind(v)), *h = [v isHidden] ? @" hidden" : @"";
+    NSString *k = @(Kind(v)), *h = [NSString stringWithFormat:@"%@%@", [v isHidden] ? @" hidden" : @"", [v translatesAutoresizingMaskIntoConstraints] ? @"" : @" autolayout"];
     if ([k isEqualToString:@"NSPopUpButton"]) {
         NSPopUpButton *p = (NSPopUpButton *)v;
         Line(d, [NSString stringWithFormat:@"popup sel=%ld tag=%ld '%@' enabled=%d%@ items=[%@]", (long)[p indexOfSelectedItem], (long)[p selectedTag], [p titleOfSelectedItem], [p isEnabled], h, [[p itemTitles] componentsJoinedByString:@"|"]]);

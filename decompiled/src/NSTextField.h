@@ -16,6 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nullable, strong) id textColor;
 @property BOOL drawsBackground;
 + (instancetype)labelWithString:(NSString *)stringValue;
++ (instancetype)textFieldWithString:(NSString *)stringValue;
 
 @property (copy) NSString *stringValue;
 @property (getter=isEditable) BOOL editable;

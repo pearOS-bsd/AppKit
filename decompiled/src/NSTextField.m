@@ -37,6 +37,16 @@
 - (void)setTextColor:(id)c { [self.textCell setTextColor:c]; [self setNeedsDisplay:YES]; }
 - (BOOL)drawsBackground { return [self.textCell drawsBackground]; }
 - (void)setDrawsBackground:(BOOL)f { [self.textCell setDrawsBackground:f]; [self setNeedsDisplay:YES]; }
++ (instancetype)textFieldWithString:(NSString *)stringValue
+{
+    NSTextField *field = [[self alloc] initWithFrame:CGRectZero];
+    field.editable = YES;
+    field.selectable = YES;
+    field.bezeled = YES;
+    field.stringValue = stringValue;
+    return field;
+}
+
 + (instancetype)labelWithString:(NSString *)stringValue
 {
     NSTextField *label = [[self alloc] initWithFrame:CGRectZero];
