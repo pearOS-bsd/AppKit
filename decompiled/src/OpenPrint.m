@@ -63,10 +63,10 @@ static NSData *Paginate(NSView *v, NSPrintInfo *info)
     CGFloat scale = [info scalingFactor] > 0 ? [info scalingFactor] : 1;
     NSInteger hp = [[info dictionary][NSPrintHorizontalPagination] integerValue], vp = [[info dictionary][NSPrintVerticalPagination] integerValue];
     if (![info dictionary][NSPrintHorizontalPagination]) hp = OpenPageClip;
-    CGRect b = [v bounds];
     NSMutableArray *rects = [NSMutableArray array];
     NSRange range = NSMakeRange(1, 0);
     BOOL own = [v knowsPageRange:&range];
+    CGRect b = [v bounds];		/* after it: a view may size itself for the paper when asked (TextEdit's print view) */
     if (own) {
         for (NSUInteger p = range.location; p < NSMaxRange(range); p++) { CGRect r = [v rectForPage:(NSInteger)p]; if (r.size.width <= 0 || r.size.height <= 0) break; [rects addObject:[NSValue valueWithBytes:&r objCType:@encode(CGRect)]]; }
     } else {
@@ -119,11 +119,13 @@ static char kData, kRect, kPanel;
     NSMutableData *into = objc_getAssociatedObject(self, &kData);
     NSPrintInfo *info = [self printInfo];
     NSURL *url = [info dictionary][NSPrintJobSavingURL];
+    if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: print %s frame %g %g panel %d\n", class_getName([v class]), [v frame].size.width, [v frame].size.height, [self showsPrintPanel]);
     if (!into && [self showsPrintPanel]) {
         id panel = [NSClassFromString(@"NSSavePanel") savePanel];
         NSString *name = [self jobTitle] ?: @"Untitled";
         [panel setNameFieldStringValue:[[name stringByDeletingPathExtension] stringByAppendingPathExtension:@"pdf"]];
-        if ([panel runModal] != 1) return NO;
+        NSInteger rc = [panel runModal]; if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: print panel -> %ld\n", (long)rc);
+        if (rc != 1) return NO;
         url = [panel URL];
     } else if (!into && ![[info dictionary][NSPrintJobDisposition] isEqual:NSPrintSaveJob]) {
         NSLog(@"NSPrintOperation: no printer; only printing to a PDF file works");

@@ -100,6 +100,12 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
 
 @implementation NSTextView (OpenText)
 - (BOOL)isFlipped { return YES; }
+- (void)_openEnsureText
+{
+    static __thread BOOL busy;		/* TV() reads the container itself */
+    if (busy) return;
+    busy = YES; TV(self); busy = NO;
+}
 - (BOOL)acceptsFirstResponder { return YES; }
 - (NSString *)string { return Str(TV(self)); }
 - (void)setString:(NSString *)s
@@ -114,7 +120,20 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
 - (void)setSelectedRanges:(NSArray *)r { OpenTV *o = TV(self); NSRange x = [[r firstObject] rangeValue]; o->sel = x; o->anchor = x.location; }
 - (NSArray *)selectedRanges { return @[[NSValue valueWithRange:TV(self)->sel]]; }
 - (id)textStorage { return TV(self)->ts; }
-- (id)layoutManager { return TV(self)->lm; }
+/* asking a TextKit 2 view for its layout manager moves it to TextKit 1, as on macOS (a program's print view does) */
+- (id)layoutManager
+{
+    OpenTV *o = TV(self);
+    if (!o->lm && o->tlm && o->tc) {
+        id ts = o->ts ?: ((ID1)objc_msgSend)(((ID0)objc_msgSend)((id)objc_getClass("NSTextStorage"), SEL_("alloc")), SEL_("initWithString:"), @"");
+        id lm = ((ID0)objc_msgSend)(((ID0)objc_msgSend)((id)objc_getClass("NSLayoutManager"), SEL_("alloc")), SEL_("init"));
+        ((V1)objc_msgSend)(o->tlm, SEL_("setTextContainer:"), nil);
+        ((V1)objc_msgSend)(lm, SEL_("addTextContainer:"), o->tc);
+        ((V1)objc_msgSend)(ts, SEL_("addLayoutManager:"), lm);
+        o->ts = ts; o->lm = lm; o->tlm = nil;
+    }
+    return o->lm;
+}
 - (id)textLayoutManager { return TV(self)->tlm; }
 - (NSDictionary *)typingAttributes { return TV(self)->typing ?: AttrsFor(self); }
 - (void)setTypingAttributes:(NSDictionary *)a { TV(self)->typing = a; }

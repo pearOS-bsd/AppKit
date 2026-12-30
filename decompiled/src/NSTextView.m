@@ -44,7 +44,12 @@
     return self;
 }
 
-- (NSTextContainer *)textContainer { return _textContainer; }
+/* the container is part of a text stack: a program that reads it (a print view) asks it for its layout manager */
+- (NSTextContainer *)textContainer
+{
+    if ([self respondsToSelector:@selector(_openEnsureText)]) [self performSelector:@selector(_openEnsureText)];
+    return _textContainer;
+}
 - (void)setTextContainer:(NSTextContainer *)c { _textContainer = c; }
 - (CGSize)textContainerInset { return _textContainerInset; }
 - (void)setTextContainerInset:(CGSize)s { _textContainerInset = s; }

@@ -23,6 +23,7 @@ enum : uint64_t {
     SEL _action;              /* 0x48 (PAC-signed slot) */
     NSInteger _tag;
     NSString *_keyEquivalent;
+    NSUInteger _keyEquivalentModifierMask;
     uint64_t _fFlags;         /* 0x5c */
     BOOL _enabled;
     BOOL _separator;          /* 0x5d bit 1 */
@@ -45,6 +46,7 @@ enum : uint64_t {
         _title = [title copy] ?: @"";
         _action = action;
         _keyEquivalent = [keyEquivalent copy] ?: @"";
+        _keyEquivalentModifierMask = 1 << 20;
         _enabled = YES;
     }
     return self;
@@ -94,6 +96,8 @@ enum : uint64_t {
 - (void)setEnabled:(BOOL)enabled { _enabled = enabled; }
 
 - (NSString *)keyEquivalent { return _keyEquivalent; }
+- (NSUInteger)keyEquivalentModifierMask { return _keyEquivalentModifierMask; }
+- (void)setKeyEquivalentModifierMask:(NSUInteger)mask { _keyEquivalentModifierMask = mask; }
 - (void)setKeyEquivalent:(NSString *)keyEquivalent { _keyEquivalent = [keyEquivalent copy] ?: @""; }
 
 /* -[NSMenuItem submenu] 0x184eda7c4 / setSubmenu: 0x184ed9474

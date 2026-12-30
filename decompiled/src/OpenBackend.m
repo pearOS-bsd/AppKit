@@ -199,7 +199,7 @@ void OpenWindowOrderOut(NSWindow *w)
 }
 
 static NSView *sMouseView;				/* the view that took the mouse down: it gets the drag and the up */
-extern BOOL OpenMenuKeyEquivalent(int keyCode, BOOL shift);
+extern BOOL OpenMenuKeyEquivalent(int keyCode, NSUInteger modifiers);
 static int sDragWid, sDragX, sDragY;
 /* US layout: macOS virtual key code -> characters (plain, shifted) */
 static NSString *OpenKeyChars(unsigned short kc, BOOL shift)
@@ -263,7 +263,7 @@ static void OpenDispatch(const ws_event *e)
     case WS_EV_KEY_DOWN: case WS_EV_KEY_UP: {
         if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: key %d flags %lx type %d\n", (int)e->key, (unsigned long)fl, (int)e->type);
         NSEvent *ev = [NSEvent keyEventWithType:e->type == WS_EV_KEY_DOWN ? NSEventTypeKeyDown : NSEventTypeKeyUp location:CGPointZero modifierFlags:fl timestamp:t windowNumber:e->wid context:nil characters:OpenKeyChars((unsigned short)e->key, (fl & NSEventModifierFlagShift) != 0) charactersIgnoringModifiers:OpenKeyChars((unsigned short)e->key, NO) isARepeat:NO keyCode:(unsigned short)e->key];
-        if (e->type == WS_EV_KEY_DOWN && (fl & 0x100000) && OpenMenuKeyEquivalent(e->key, (fl & NSEventModifierFlagShift) != 0)) break;
+        if (e->type == WS_EV_KEY_DOWN && (fl & 0x100000) && OpenMenuKeyEquivalent(e->key, (NSUInteger)fl)) break;
         NSResponder *r = [w firstResponder];
         if (!r || r == (NSResponder *)w) r = cv;			/* no first responder set: the content view takes the keys */
         if (e->type == WS_EV_KEY_DOWN) [r keyDown:ev]; else [r keyUp:ev];

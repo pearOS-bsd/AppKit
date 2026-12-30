@@ -238,6 +238,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         [it setTag:[[self raw:@"NSTag" of:i] integerValue]];
         if ([self raw:@"NSState" of:i]) [it setState:[[self raw:@"NSState" of:i] integerValue]];
         if ([[self raw:@"NSIsDisabled" of:i] boolValue]) [it setEnabled:NO];
+        if ([self raw:@"NSKeyEquivModMask" of:i] && ![it isSeparatorItem]) [it setKeyEquivalentModifierMask:[[self raw:@"NSKeyEquivModMask" of:i] unsignedIntegerValue]];
         id sub = [self get:@"NSSubmenu" of:i]; if ([sub isKindOfClass:[NSMenu class]]) [it setSubmenu:sub];
     } else if ([cn isEqualToString:@"NSWindowTemplate"]) {
         CGRect f = ParseRect([self get:@"NSWindowRect" of:i]); NSUInteger mask = [[self raw:@"NSWindowStyleMask" of:i] unsignedIntegerValue];

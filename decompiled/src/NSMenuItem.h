@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property NSControlStateValue state;
 @property (getter=isEnabled) BOOL enabled;
 @property (copy) NSString *keyEquivalent;
+/* shift 1<<17, control 1<<18, option 1<<19, command 1<<20 (the default) */
+@property NSUInteger keyEquivalentModifierMask;
 @property (nullable, strong) NSMenu *submenu;
 @property (readonly) BOOL isSeparatorItem;
 @property (nullable, strong) id representedObject;

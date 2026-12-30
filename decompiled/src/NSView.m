@@ -46,6 +46,9 @@ enum { NSViewVFlagInitialised = 0x00800000u };
     __weak NSView *_previousKeyView;
 }
 
+/* as on macOS: init is initWithFrame: with an empty frame, so a subclass set up there is set up either way */
+- (instancetype)init { return [self initWithFrame:CGRectZero]; }
+
 /* -[NSView initWithFrame:]  — evidence: 0x184f0eec8 */
 - (instancetype)initWithFrame:(CGRect)frameRect
 {

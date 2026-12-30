@@ -47,8 +47,16 @@ void OpenSendAction(SEL a, id target, id from)
 
 @implementation NSApplication (OpenKeyWindow)
 - (NSWindow *)keyWindow { return OpenKeyWindow(); }
+- (NSWindow *)mainWindow { return OpenKeyWindow(); }
 @end
 
+/* the modifiers of an item: its mask, and shift for an upper case key equivalent */
+static NSUInteger OpenItemModifiers(NSMenuItem *it)
+{
+    NSString *k = [it keyEquivalent];
+    BOOL upper = [k length] && ![k isEqualToString:[k lowercaseString]];
+    return ([it keyEquivalentModifierMask] & 0x1e0000) | (upper ? 0x20000 : 0);
+}
 /* ---- a list of menu items ---- */
 @interface OpenMenuList : NSView { @public NSArray *items; NSInteger hot; CGFloat W; } @end
 @implementation OpenMenuList
@@ -70,7 +78,7 @@ void OpenSendAction(SEL a, id target, id from)
         CGFloat a = en ? (isHot ? 1.0 : 0.85) : 0.25, cy = r.origin.y + h / 2;
         if ([it state] == 1) Txt(cg, @"✓", 7, cy, NO, a);
         Txt(cg, [it title] ?: @"", 24, cy, NO, a);
-        NSString *k = [it keyEquivalent]; if ([k length]) { NSString *ks = [@"⌘" stringByAppendingString:[k uppercaseString]]; Txt(cg, ks, b.size.width - 16 - TxtW(ks, NO), cy, NO, a * 0.7); }
+        NSString *k = [it keyEquivalent]; if ([k length]) { NSUInteger mm = OpenItemModifiers(it); NSString *ks = [NSString stringWithFormat:@"%@%@%@%@%@", mm & 0x40000 ? @"⌃" : @"", mm & 0x80000 ? @"⌥" : @"", mm & 0x20000 ? @"⇧" : @"", mm & 0x100000 ? @"⌘" : @"", [k uppercaseString]]; Txt(cg, ks, b.size.width - 16 - TxtW(ks, NO), cy, NO, a * 0.7); }
         if ([it submenu]) Txt(cg, @"›", b.size.width - 22, cy, NO, isHot ? 1.0 : (en ? 0.6 : 0.25));
     }
 }
@@ -156,19 +164,19 @@ void OpenMenuBarShow(void)
 }
 
 /* command + key: the item of the menus with that key equivalent */
-static NSMenuItem *FindKey(NSMenu *m, NSString *k)
+static NSMenuItem *FindKey(NSMenu *m, NSString *k, NSUInteger modifiers)
 {
     for (NSMenuItem *it in [m itemArray]) {
-        if ([[it keyEquivalent] caseInsensitiveCompare:k] == NSOrderedSame && [[it keyEquivalent] length] && [it isEnabled]) return it;
-        if ([it submenu]) { NSMenuItem *f = FindKey([it submenu], k); if (f) return f; }
+        if ([[it keyEquivalent] caseInsensitiveCompare:k] == NSOrderedSame && [[it keyEquivalent] length] && [it isEnabled] && OpenItemModifiers(it) == modifiers) return it;
+        if ([it submenu]) { NSMenuItem *f = FindKey([it submenu], k, modifiers); if (f) return f; }
     }
     return nil;
 }
-BOOL OpenMenuKeyEquivalent(int kc, BOOL shift)
+BOOL OpenMenuKeyEquivalent(int kc, NSUInteger modifiers)
 {
     static const char *pl = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.\0\0`";
     NSMenu *root = sMenu ?: [NSApp mainMenu];
     if (!root || kc >= 51 || !pl[kc]) return NO;
-    NSMenuItem *it = FindKey(root, [NSString stringWithFormat:@"%c", pl[kc]]); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: keyequiv %c -> %s action %s\n", pl[kc], it ? [[it title] UTF8String] : "none", it && [it action] ? sel_getName([it action]) : "-"); if (!it || ![it action]) return NO;
+    NSMenuItem *it = FindKey(root, [NSString stringWithFormat:@"%c", pl[kc]], modifiers & 0x1e0000); if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: keyequiv %c -> %s action %s\n", pl[kc], it ? [[it title] UTF8String] : "none", it && [it action] ? sel_getName([it action]) : "-"); if (!it || ![it action]) return NO;
     OpenSendAction([it action], [it target], it); return YES;
 }
