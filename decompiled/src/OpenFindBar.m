@@ -57,20 +57,15 @@ static void SetFindString(NSString *s)
     NSView *bar = [self findBarView];
     if (flag == [self isFindBarVisible] || !bar) return;
     objc_setAssociatedObject(self, &kBarVisible, @(flag), OBJC_ASSOCIATION_RETAIN);
-    NSView *clip = (NSView *)[self contentView];
-    CGRect c = [clip frame], b = [self bounds];
+    CGRect b = [self bounds];
     CGFloat h = [bar frame].size.height;
     BOOL flipped = [self isFlipped];
     if (flag) {
-        c.size.height -= h; if (flipped) c.origin.y += h;
         [bar setFrame:CGRectMake(0, flipped ? 0 : b.size.height - h, b.size.width, h)];
         [bar setAutoresizingMask:2 /* width */ | (flipped ? 32 : 8) /* stays at the top */];
         [self addSubview:bar];
-    } else {
-        c.size.height += h; if (flipped) c.origin.y -= h;
-        [bar removeFromSuperview];
-    }
-    [clip setFrame:c];
+    } else [bar removeFromSuperview];
+    [self _openTile];
     [self setNeedsDisplay:YES];
 }
 @end

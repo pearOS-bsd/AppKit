@@ -20,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) CGSize contentSize;
 @property BOOL hasVerticalRuler;
 @property BOOL hasHorizontalRuler;
+- (void)_openTile;
+- (BOOL)hasHorizontalRuler;
+- (void)setHasHorizontalRuler:(BOOL)flag;
 @end
 
 NS_ASSUME_NONNULL_END

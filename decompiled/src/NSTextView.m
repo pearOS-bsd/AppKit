@@ -73,7 +73,11 @@
 - (BOOL)usesInspectorBar { return _usesInspectorBar; }
 - (void)setUsesInspectorBar:(BOOL)v { _usesInspectorBar = v; }
 - (BOOL)isRulerVisible { return _rulerVisible; }
-- (void)setRulerVisible:(BOOL)v { _rulerVisible = v; }
+- (void)setRulerVisible:(BOOL)v
+{
+    _rulerVisible = v;		/* the enclosing scroll view shows or hides its ruler */
+    if ([self respondsToSelector:@selector(_openShowRuler)]) [self performSelector:@selector(_openShowRuler)];
+}
 - (NSColor *)insertionPointColor { return _insertionPointColor; }
 - (void)setInsertionPointColor:(NSColor *)c { _insertionPointColor = c; }
 

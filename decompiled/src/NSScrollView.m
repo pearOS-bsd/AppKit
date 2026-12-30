@@ -7,6 +7,10 @@
 
 enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u << 25 };
 
+@interface NSObject (OpenScrollBars)
+- (CGFloat)_openTopInset;
+@end
+
 @implementation NSScrollView {
     NSClipView *_contentView;   /* 0x890 */
     uint32_t _sFlags;           /* 0x898 (borderType bits 25-26) */
@@ -14,6 +18,7 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
     BOOL _hasHorizontalScroller;
     BOOL _hasVerticalRuler, _hasHorizontalRuler;
     NSInteger _scrollerStyle;
+    CGFloat _topInset;
 }
 
 - (instancetype)initWithFrame:(CGRect)frameRect
@@ -45,7 +50,14 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
 - (void)_openTile
 {
     CGFloat b = [self _openBorderWidth]; CGSize s = [self frame].size;
-    [_contentView setFrame:CGRectMake(b, b, MAX(s.width - 2 * b, 0), MAX(s.height - 2 * b, 0))];
+    /* a find bar and a ruler take the top of the clip view; the document keeps its top under it */
+    CGFloat top = [self respondsToSelector:@selector(_openTopInset)] ? [self _openTopInset] : 0;
+    CGRect c = CGRectMake(b, b, MAX(s.width - 2 * b, 0), MAX(s.height - 2 * b - top, 0));
+    if ([self isFlipped]) c.origin.y += top;
+    CGFloat delta = _topInset - top; _topInset = top;
+    [_contentView setFrame:c];
+    NSView *doc = [_contentView documentView];
+    if (delta != 0 && doc && ![_contentView isFlipped]) { CGRect d = [doc frame]; d.origin.y += delta; [doc setFrame:d]; }
 }
 - (CGSize)contentSize { CGFloat b = [self _openBorderWidth]; CGSize s = [self frame].size; return CGSizeMake(MAX(s.width - 2 * b, 0), MAX(s.height - 2 * b, 0)); }
 - (void)resizeSubviewsWithOldSize:(CGSize)oldSize { [self _openTile]; }

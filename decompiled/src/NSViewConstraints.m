@@ -23,8 +23,7 @@ extern NSString *const NSFontAttributeName;
 
 typedef struct { CGFloat top, left, bottom, right; } OpenEdgeInsets;
 @interface NSWindow (OpenConstraintWindow)
-- (CGRect)frame;
-- (void)setFrame:(CGRect)frame display:(BOOL)flag;
+- (void)setContentSize:(CGSize)size;
 @end
 @interface NSView (OpenConstraintItem)
 - (OpenEdgeInsets)alignmentRectInsets;
@@ -186,9 +185,8 @@ void OpenLayoutTree(NSView *view)
             CGSize s = CGSizeMake(floor([engine valueForVariable:Variable(root, OpenWidth)] + 0.5), floor([engine valueForVariable:Variable(root, OpenHeight)] + 0.5));
             CGSize old = [root frame].size;
             if (!CGSizeEqualToSize(s, old)) {
-                CGRect wf = [window frame];
-                wf.size.width += s.width - old.width; wf.size.height += s.height - old.height; wf.origin.y -= s.height - old.height;
-                [window setFrame:wf display:NO]; [root setFrameSize:s]; moved = YES;
+                [window setContentSize:s];		/* not moved: the window server keeps the top left corner of a resized window */
+                [root setFrameSize:s]; moved = YES;
             }
         }
         for (NSView *v in views) {		/* parents before children */

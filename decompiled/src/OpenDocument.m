@@ -140,6 +140,7 @@ static char kUM;
 + (CGRect)frameRectForContentRect:(CGRect)c styleMask:(NSUInteger)m { return c; }
 + (CGRect)contentRectForFrameRect:(CGRect)f styleMask:(NSUInteger)m { return f; }
 - (void)center { }
+- (void)layoutIfNeeded { extern void OpenLayoutTree(NSView *view); OpenLayoutTree([self contentView]); }
 - (CGRect)contentLayoutRect { return [[self contentView] bounds]; }
 @end
 

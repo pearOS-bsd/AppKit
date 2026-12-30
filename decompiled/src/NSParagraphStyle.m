@@ -15,6 +15,8 @@
 - (void)_copyFieldsInto:(NSParagraphStyle *)d;
 @end
 
+#import "NSTextTab.h"
+
 @implementation NSParagraphStyle {
     @protected
     CGFloat _lineSpacing, _paragraphSpacing, _headIndent, _tailIndent;
@@ -36,7 +38,9 @@
         _alignment = NSTextAlignmentNatural;
         _lineBreakMode = NSLineBreakByWordWrapping;
         _baseWritingDirection = NSParagraphWritingDirectionNatural;
-        _tabStops = @[];   /* real default seeds 12 left tab stops — stage2 */
+        NSMutableArray *tabs = [NSMutableArray array];		/* the default: 12 left tab stops 28 pt apart (test/ruler_probe.m) */
+        for (int i = 1; i <= 12; i++) [tabs addObject:[[NSTextTab alloc] initWithTextAlignment:NSTextAlignmentLeft location:28.0 * i options:@{}]];
+        _tabStops = tabs;
     }
     return self;
 }

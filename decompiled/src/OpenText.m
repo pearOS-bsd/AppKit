@@ -121,6 +121,7 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
 {
     CGContextRef cg = [[NSGraphicsContext currentContext] CGContext]; if (!cg) return;
     OpenTV *o = TV(self); CGRect b = [self bounds];
+    if ([self isRulerVisible] && [self respondsToSelector:NSSelectorFromString(@"updateRuler")]) [self performSelector:NSSelectorFromString(@"updateRuler")];		/* follows the selection */
     if ([self drawsBackground]) { id bc = [self backgroundColor]; BOOL wbg = [[[self window] performSelector:@selector(backgroundColor)] respondsToSelector:@selector(CGColor)];		/* no colour of its own over a window that has one (a note): the window shows through */
         if ([bc respondsToSelector:@selector(CGColor)]) { CGContextSetFillColorWithColor(cg, [bc CGColor]); CGContextFillRect(cg, b); } else if (!wbg) { CGContextSetRGBFillColor(cg, 23 / 255.0, 24 / 255.0, 25 / 255.0, 1); CGContextFillRect(cg, b); } }
     CGContextSaveGState(cg); CGContextClipToRect(cg, b); CGContextTranslateCTM(cg, 0, -o->off);

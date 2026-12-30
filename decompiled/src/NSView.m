@@ -345,6 +345,8 @@ static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSupe
 - (CGPoint)_convertPointFromSuperview:(CGPoint)p
 {
     CGPoint q = CGPointMake(p.x - _frame.origin.x, p.y - _frame.origin.y);
+    /* a view flipped against its superview (the window, for a content view) has its y axis the other way round */
+    if ((_superview || _window) && [self isFlipped] != [_superview isFlipped]) q.y = _frame.size.height - q.y;
     q.x += _bounds.origin.x;
     q.y += _bounds.origin.y;
     return q;

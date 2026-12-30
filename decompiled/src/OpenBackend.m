@@ -444,7 +444,7 @@ static const void *kOpenPressed = &kOpenPressed;
     if (kind) {		/* check box (1) / radio (2): the 16 pt box of the theme, then the title */
         OpenDrawCheck(cg, CGRectMake(1, (b.size.height - 16) / 2, 16, 16), kind == 2, [self state] != 0);
         NSDictionary *a2 = @{ NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:[self isEnabled] ? 0.85 : 0.35] };
-        CGSize t2 = [[self title] sizeWithAttributes:a2]; [[self title] drawAtPoint:CGPointMake(24, (b.size.height - t2.height) / 2) withAttributes:a2];
+        CGSize t2 = [[self title] sizeWithAttributes:a2]; [[self title] drawAtPoint:CGPointMake(20, (b.size.height - t2.height) / 2) withAttributes:a2];
         return;
     }
     BOOL def = [self respondsToSelector:@selector(keyEquivalent)] && [[self performSelector:@selector(keyEquivalent)] isEqual:@"\r"];

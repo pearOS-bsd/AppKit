@@ -52,7 +52,8 @@
 - (void)setAccessoryView:(NSView *)v { _accessoryView = v; }
 - (NSArray<NSRulerMarker *> *)markers { return _markers.count ? [_markers copy] : nil; }
 - (void)setMarkers:(NSArray<NSRulerMarker *> *)m { _markers = [m mutableCopy]; }
-- (CGFloat)baselineLocation { return 0.0; }   /* derived from layout = stage2 */
+/* the markers stand on the rule: below the accessory view and the marker band (measured 45 = 30 + 15) */
+- (CGFloat)baselineLocation { return _reservedThicknessForAccessoryView + _reservedThicknessForMarkers; }
 
 - (CGFloat)requiredThickness
 {

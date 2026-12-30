@@ -31,7 +31,7 @@ extern void OpenDrawPushButton(CGContextRef cg, CGRect frame, NSString *title, B
 - (void)_openBindingCommit:(NSString *)binding;
 @end
 /* a point of the window in the coordinates of a view */
-static CGPoint OpenViewPoint(NSView *view, CGPoint p)
+CGPoint OpenViewPoint(NSView *view, CGPoint p)
 {
     NSMutableArray *chain = [NSMutableArray array];
     for (NSView *v = view; v && v != [[view window] contentView]; v = [v superview]) [chain insertObject:v atIndex:0];
@@ -147,7 +147,7 @@ static char kSV, kSMin, kSMax;
             NSString *t = [cell title];
             NSDictionary *at = @{ NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:[self isEnabled] ? 0.85 : 0.35] };
             CGSize ts = [t sizeWithAttributes:at];
-            [t drawAtPoint:CGPointMake(f.origin.x + 24, f.origin.y + (f.size.height - ts.height) / 2) withAttributes:at];
+            [t drawAtPoint:CGPointMake(f.origin.x + 20, f.origin.y + (f.size.height - ts.height) / 2) withAttributes:at];
         }
 }
 - (void)mouseDown:(NSEvent *)e

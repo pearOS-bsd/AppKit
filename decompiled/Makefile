@@ -525,9 +525,9 @@ build/test_nscolor: src/NSColor.m src/NSColor.h src/NSColorSpace.m test/test_nsc
 	@mkdir -p build
 	$(CC) $(OBJCFLAGS) -o $@ src/NSColor.m src/NSColorSpace.m test/test_nscolor.m $(FOUNDATION_LDFLAGS)
 
-build/test_nsparagraphstyle: src/NSParagraphStyle.m src/NSParagraphStyle.h test/test_nsparagraphstyle.m
+build/test_nsparagraphstyle: src/NSParagraphStyle.m src/NSTextTab.m src/NSParagraphStyle.h test/test_nsparagraphstyle.m
 	@mkdir -p build
-	$(CC) $(OBJCFLAGS) -o $@ src/NSParagraphStyle.m test/test_nsparagraphstyle.m $(FOUNDATION_LDFLAGS)
+	$(CC) $(OBJCFLAGS) -o $@ src/NSParagraphStyle.m src/NSTextTab.m test/test_nsparagraphstyle.m $(FOUNDATION_LDFLAGS)
 
 build/test_nscolorspace: src/NSColorSpace.m src/NSColorSpace.h test/test_nscolorspace.m
 	@mkdir -p build
