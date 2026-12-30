@@ -34,6 +34,16 @@
 - (void)setToolTip:(NSString *)t;
 @end
 
+@interface NSView (OpenNibConstraints)
+- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)flag;
+- (void)addConstraint:(id)constraint;
+- (void)_openSetContentPriority:(const double *)p compression:(int)compression;
+@end
+@interface NSObject (OpenNibConstraint)
++ (id)constraintWithItem:(id)a attribute:(NSInteger)x relatedBy:(NSInteger)r toItem:(id)b attribute:(NSInteger)y multiplier:(double)m constant:(double)c;
+- (void)setPriority:(float)priority;
+@end
+
 @interface OpenRef : NSObject { @public NSUInteger i; } @end
 @implementation OpenRef @end
 
@@ -250,6 +260,12 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         }
         if ([self raw:@"NSTag" of:i] && [v respondsToSelector:@selector(setTag:)]) [(NSControl *)v setTag:[[self raw:@"NSTag" of:i] integerValue]];
         if ([[self raw:@"NSHidden" of:i] boolValue]) [v setHidden:YES];
+        if ([[self raw:@"NSDoNotTranslateAutoresizingMask" of:i] boolValue]) [v setTranslatesAutoresizingMaskIntoConstraints:NO];
+        { NSUInteger g = [self ref:@"IBNSSafeAreaLayoutGuide" of:i]; if (g != NSNotFound) cache[[NSString stringWithFormat:@"guide%lu", (unsigned long)g]] = v; }
+        for (int o = 0; o < 2; o++) {		/* "{horizontal, vertical}" */
+            id s = [self get:o ? @"NSAntiCompressionPriority" : @"NSHuggingPriority" of:i]; double p[2];
+            if ([s isKindOfClass:[NSString class]] && sscanf([s UTF8String], "{%lf, %lf}", p, p + 1) == 2) [v _openSetContentPriority:p compression:o];
+        }
         if ([self raw:@"NSEnabled" of:i] && [v respondsToSelector:@selector(setEnabled:)]) [(NSControl *)v setEnabled:[[self raw:@"NSEnabled" of:i] boolValue]];
         NSUInteger ci = [self ref:@"NSCell" of:i];
         NSString *ident = [self get:@"NSReuseIdentifierKey" of:i];
@@ -276,12 +292,44 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         { id doc = [self get:@"NSDocView" of:i]; if ([doc isKindOfClass:[NSView class]]) [v addSubview:doc]; }			/* the clip view holds the document view */
     } else if ([cn hasPrefix:@"NSNib"] && [cn hasSuffix:@"Connector"]) {
         r = nil;			/* applied after everything is built */
-    } else if ([cn hasPrefix:@"NSIB"] || [cn isEqualToString:@"IBClassReference"] || [cn isEqualToString:@"NSLayoutConstraint"] || [cn hasSuffix:@"Formatter"] || [cn hasSuffix:@"Cell"]) {
+    } else if ([cn isEqualToString:@"NSLayoutConstraint"]) {
+        r = @{ @"openConstraint": @(i) };		/* made after the views (-constraints:) */
+    } else if ([cn hasPrefix:@"NSIB"] || [cn isEqualToString:@"IBClassReference"] || [cn hasSuffix:@"Formatter"] || [cn hasSuffix:@"Cell"]) {
         r = nil;			/* applied after everything is built */
     } else { fprintf(stderr, "open: nib: unknown class %s\n", [cn UTF8String]); }
     cache[key] = r ?: [NSNull null]; return r;
 }
 
+/* the constraints of the views: CoreAutoLayout's objects from the archived attributes.  NSSpace, the standard spacing:
+ * 20 pt from a view to the edge of its container, 8 pt between two views. */
+- (id)constraintItem:(NSString *)key of:(NSUInteger)i
+{
+    id x = [self get:key of:i];
+    if ([x isKindOfClass:[NSView class]]) return x;
+    NSUInteger r = [self ref:key of:i];		/* a safe area guide stands for its view */
+    return r == NSNotFound ? nil : cache[[NSString stringWithFormat:@"guide%lu", (unsigned long)r]];
+}
+- (void)constraints:(NSUInteger)j
+{
+    id view = [self decode:j];
+    if (![view isKindOfClass:[NSView class]]) return;
+    for (id marker in [self get:@"NSViewConstraints" of:j] ?: @[]) {
+        if (![marker isKindOfClass:[NSDictionary class]] || !marker[@"openConstraint"]) continue;
+        NSUInteger i = [marker[@"openConstraint"] unsignedIntegerValue];
+        NSView *a = [self constraintItem:@"NSFirstItem" of:i], *b = [self constraintItem:@"NSSecondItem" of:i];
+        if (!a || ([self raw:@"NSSecondItem" of:i] && !b)) { fprintf(stderr, "open: nib: a constraint of an item we do not make\n"); continue; }
+        NSInteger x = [[self raw:@"NSFirstAttributeV2" of:i] ?: [self raw:@"NSFirstAttribute" of:i] integerValue];
+        NSInteger y = [[self raw:@"NSSecondAttributeV2" of:i] ?: [self raw:@"NSSecondAttribute" of:i] integerValue];
+        double m = [self raw:@"NSMultiplier" of:i] ? [[self get:@"NSMultiplier" of:i] doubleValue] : 1;
+        double k = [[self get:@"NSConstantV2" of:i] ?: [self get:@"NSConstant" of:i] doubleValue];
+        if ([[self get:@"NSSymbolicConstant" of:i] isEqual:@"NSSpace"]) k = b && ([a isDescendantOf:b] || [b isDescendantOf:a]) ? 20 : 8;
+        @try {
+            id c = [objc_getClass("NSLayoutConstraint") constraintWithItem:a attribute:x relatedBy:[[self raw:@"NSRelation" of:i] integerValue] toItem:b attribute:b ? y : 0 multiplier:m constant:k];
+            if ([self raw:@"NSPriority" of:i]) [c setPriority:[[self get:@"NSPriority" of:i] floatValue]];
+            [view addConstraint:c];
+        } @catch (NSException *e) { fprintf(stderr, "open: nib: constraint: %s\n", [[e reason] UTF8String]); }
+    }
+}
 - (BOOL)instantiate:(NSArray **)top
 {
     NSUInteger root = 1;				/* the NSIBObjectData object */
@@ -314,6 +362,7 @@ static CGSize ParseSize(NSString *s) { double a = 0, b = 0; sscanf([s UTF8String
         id o = [self get:@"NSObject" of:j]; NSArray *k = [self get:@"NSKeyPaths" of:j], *v = [self get:@"NSValues" of:j];
         for (NSUInteger x = 0; x < MIN([k count], [v count]); x++) @try { [o setValue:v[x] forKeyPath:k[x]]; } @catch (NSException *e) { }
     }
+    for (NSUInteger j = 0; j < n; j++) if ([self raw:@"NSViewConstraints" of:j]) [self constraints:j];
     /* -awakeFromNib: every object the nib made, then File's Owner */
     for (id o in [cache allValues]) if (o != owner && ![o isKindOfClass:[NSNull class]] && [o respondsToSelector:@selector(awakeFromNib)]) [o awakeFromNib];
     if ([owner respondsToSelector:@selector(awakeFromNib)]) [owner awakeFromNib];

@@ -115,8 +115,10 @@ static BOOL OpenWindowEdited(NSWindow *w)		/* the edited marker: the window's ow
     return [d respondsToSelector:@selector(isDocumentEdited)] && (BOOL)(NSInteger)[d performSelector:@selector(isDocumentEdited)];
 }
 extern void OpenDrawTitleBar(CGContextRef cg, CGFloat W, CGFloat H, NSString *title, BOOL key, BOOL hover, int pressed, BOOL edited, BOOL hasClose, BOOL hasMini, BOOL hasZoom);
+void OpenLayoutTree(NSView *view);
 void OpenWindowDisplay(NSWindow *w)
 {
+    OpenLayoutTree([w contentView]);		/* Auto Layout runs before the views are drawn */
     static int dumped; if (getenv("OPEN_DEBUG") && dumped++ < 2) OpenDump([w contentView], 0);
     OpenWin *o = OpenWinOf(w, NO);
     if (!o) return;
