@@ -9,6 +9,14 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import "NSView.h"
+#import "NSTextField.h"
+#import "NSButton.h"
+#import "NSButtonCell.h"
+#import "NSFont.h"
+extern NSString *const NSFontAttributeName;
+@interface NSString (OpenContentText)
+- (CGSize)sizeWithAttributes:(NSDictionary *)attributes;
+@end
 
 @interface NSView (OpenConstraintItem)
 - (BOOL)translatesAutoresizingMaskIntoConstraints;
@@ -276,5 +284,33 @@ static void SetPriority(NSView *v, const char *key, float p, NSInteger o)
     CGSize s = engine ? CGSizeMake([engine valueForVariable:Variable(self, OpenWidth)], [engine valueForVariable:Variable(self, OpenHeight)]) : CGSizeZero;
     if (engine) Discard(engine, views, added);
     return s;
+}
+@end
+
+/* ---- the content sizes of the controls, as measured on macOS for the system font (test/constraint_probe.m): a label is its
+ * text, a check box or radio button 22 pt more, a push button 24 pt more and 24 pt high; an editable field has no width ---- */
+static CGSize TextSize(NSString *s, NSFont *f)
+{
+    CGSize t = [s sizeWithAttributes:@{ NSFontAttributeName: f ?: [NSFont systemFontOfSize:13] }];
+    return CGSizeMake(ceil(t.width), ceil(t.height));
+}
+@implementation NSTextField (OpenContentSize)
+- (CGSize)intrinsicContentSize
+{
+    CGSize t = TextSize([self stringValue], [self font]);
+    if ([self isEditable]) return CGSizeMake(-1, t.height + 8);
+    if ([self frame].size.height >= 2 * t.height) return CGSizeMake(-1, -1);		/* a wrapping label keeps its frame */
+    return t;
+}
+@end
+@implementation NSButton (OpenContentSize)
+- (CGSize)intrinsicContentSize
+{
+    NSString *title = [self title];
+    if (![title length]) return CGSizeMake(-1, -1);
+    CGSize t = TextSize(title, [[self cell] font]);
+    NSInteger type = [(NSButtonCell *)[self cell] _openButtonType];
+    if (type == NSButtonTypeSwitch || type == NSButtonTypeRadio) return CGSizeMake(t.width + 22, t.height);
+    return CGSizeMake(t.width + 24, 24);
 }
 @end

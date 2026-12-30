@@ -60,6 +60,14 @@ int main(void)
         Show(@"constant changed", all);
         printf("fitting %g %g\n", [top fittingSize].width, [top fittingSize].height);
 
+        /* the content sizes of the controls */
+        for (NSString *t in @[@"Hi", @"Smart copy/paste", @"Check spelling as you type"]) {
+            NSTextField *l = [NSTextField labelWithString:t];
+            NSButton *k = [NSButton checkboxWithTitle:t target:nil action:NULL], *r = [NSButton radioButtonWithTitle:t target:nil action:NULL];
+            printf("sizes %s: label %g %g check %g %g radio %g %g\n", t.UTF8String, l.intrinsicContentSize.width, l.intrinsicContentSize.height,
+                   k.intrinsicContentSize.width, k.intrinsicContentSize.height, r.intrinsicContentSize.width, r.intrinsicContentSize.height);
+        }
+
         /* a view that keeps its autoresizing mask next to constrained ones */
         NSView *m = [[NSView alloc] initWithFrame:NSMakeRect(5, 5, 40, 40)];
         m.autoresizingMask = NSViewWidthSizable;
