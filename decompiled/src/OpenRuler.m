@@ -244,8 +244,8 @@ static Class gRulerClass;
     if (!r || objc_getAssociatedObject(r, &kDragged)) return;
     NSParagraphStyle *p = [self _openRulerStyle];
     CGFloat width = [self bounds].size.width;
-    NSString *units = [[NSUserDefaults standardUserDefaults] stringForKey:@"AppleMeasurementUnits"]
-        ?: [[[NSLocale currentLocale] objectForKey:NSLocaleUsesMetricSystem] boolValue] ? @"Centimeters" : @"Inches";
+    /* the locale's measurement system (macOS does not take AppleMeasurementUnits from the application's own defaults) */
+    NSString *units = [[[NSLocale currentLocale] objectForKey:NSLocaleUsesMetricSystem] boolValue] ? @"Centimeters" : @"Inches";
     NSArray *key = @[ @([p headIndent]), @([p tailIndent]), @([p firstLineHeadIndent]), [p tabStops] ?: @[], @(width), units ];
     if ([r clientView] == self && [objc_getAssociatedObject(r, @selector(updateRuler)) isEqual:key]) return;
     objc_setAssociatedObject(r, @selector(updateRuler), key, OBJC_ASSOCIATION_RETAIN);

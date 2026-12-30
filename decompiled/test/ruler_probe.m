@@ -20,7 +20,6 @@ int main(void)
     @autoreleasepool {
         [NSApplication sharedApplication];
         setvbuf(stdout, NULL, _IONBF, 0);
-        [[NSUserDefaults standardUserDefaults] setObject:@"Centimeters" forKey:@"AppleMeasurementUnits"];
         NSScrollView *s = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 0, 500, 300)];
         NSTextView *t = [[NSTextView alloc] initWithFrame:NSMakeRect(0, 0, 500, 300)];
         t.richText = YES;
