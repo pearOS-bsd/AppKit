@@ -66,6 +66,7 @@ static NSData *Paginate(NSView *v, NSPrintInfo *info)
     NSMutableArray *rects = [NSMutableArray array];
     NSRange range = NSMakeRange(1, 0);
     BOOL own = [v knowsPageRange:&range];
+    if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: print bounds %g %g own %d\n", [v bounds].size.width, [v bounds].size.height, own);
     CGRect b = [v bounds];		/* after it: a view may size itself for the paper when asked (TextEdit's print view) */
     if (own) {
         for (NSUInteger p = range.location; p < NSMaxRange(range); p++) { CGRect r = [v rectForPage:(NSInteger)p]; if (r.size.width <= 0 || r.size.height <= 0) break; [rects addObject:[NSValue valueWithBytes:&r objCType:@encode(CGRect)]]; }

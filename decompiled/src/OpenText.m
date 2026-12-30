@@ -6,6 +6,7 @@
 #import <objc/message.h>
 #import "NSPasteboard.h"
 #import "NSColor.h"
+#import "NSColorSpace.h"
 #import "NSGraphicsContext.h"
 #import "NSEvent.h"
 #import "NSWindow.h"
@@ -33,7 +34,11 @@ static const CGFloat kInsetX = 5, kInsetY = 4;
 static OpenTV *TV(NSTextView *v)
 {
     OpenTV *o = objc_getAssociatedObject(v, &kTV);
-    if (o) return o;
+    if (o) {
+        id now = o->lm ? ((ID0)objc_msgSend)(o->lm, SEL_("textStorage")) : nil;		/* a program may give the layout manager another storage (a print view) */
+        if (now) o->ts = now;
+        return o;
+    }
     o = [OpenTV new]; o->sel = NSMakeRange(0, 0);
     id c = [v textContainer];
     id tlm = c ? ((ID0)objc_msgSend)(c, SEL_("textLayoutManager")) : nil, lm = c ? ((ID0)objc_msgSend)(c, SEL_("layoutManager")) : nil;
@@ -177,7 +182,17 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
         CGContextSetRGBFillColor(cg, 63 / 255.0, 96 / 255.0, 130 / 255.0, 1);
         for (NSUInteger i = 0; rects && i < n; i++) CGContextFillRect(cg, CGRectOffset(rects[i], org.x, org.y));
     }
+    /* on paper the automatic text colour of the dark appearance (white, put on text that had none) is black */
+    NSMutableArray *light = [NSMutableArray array];
+    if (Printing() && o->ts && Len(o))
+        ((void(*)(id, SEL, id, NSRange, NSUInteger, id))objc_msgSend)(o->ts, SEL_("enumerateAttribute:inRange:options:usingBlock:"), NSForegroundColorAttributeName, NSMakeRange(0, Len(o)), 0, ^(id v, NSRange r, BOOL *stop) {
+            NSColor *c = [v colorUsingColorSpace:[NSColorSpace sRGBColorSpace]]; CGFloat red = 0, green = 0, blue = 0, alpha = 0;
+            [c getRed:&red green:&green blue:&blue alpha:&alpha];
+            if (red > 0.99 && green > 0.99 && blue > 0.99 && alpha < 0.9) [light addObject:@[ v, [NSValue valueWithRange:r] ]];
+        });
+    for (NSArray *p in light) ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), NSForegroundColorAttributeName, [NSColor colorWithCalibratedRed:0 green:0 blue:0 alpha:1], [p[1] rangeValue]);
     ((void(*)(id, SEL, NSRange, CGPoint))objc_msgSend)(o->lm, SEL_("drawGlyphsForGlyphRange:atPoint:"), gr, org);
+    for (NSArray *p in light) ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), NSForegroundColorAttributeName, p[0], [p[1] rangeValue]);
     if (!Printing() && [[self window] firstResponder] == self && !o->sel.length) {		/* the caret */
         CGRect c = [self _openCaretRect];
         CGContextSetRGBFillColor(cg, 0.3, 0.6, 1, 1); CGContextFillRect(cg, c);
