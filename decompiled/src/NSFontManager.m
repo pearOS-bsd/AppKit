@@ -151,7 +151,8 @@ static NSString *ComposeName(NSString *family, NSFontTraitMask traits)
 {
     objc_setAssociatedObject(self, &kFontAction, @(action), OBJC_ASSOCIATION_RETAIN);
     objc_setAssociatedObject(self, &kFontTag, @(tag), OBJC_ASSOCIATION_RETAIN);
-    [[NSApplication sharedApplication] sendAction:_action to:_target from:self];
+    Class app = NSClassFromString(@"NSApplication");		/* by name: the class test links the font manager alone */
+    [[app sharedApplication] sendAction:_action to:_target from:self];
     objc_setAssociatedObject(self, &kFontAction, nil, OBJC_ASSOCIATION_RETAIN);
 }
 - (void)addFontTrait:(id)sender { [self _openFontAction:2 tag:(NSUInteger)[sender tag]]; }
