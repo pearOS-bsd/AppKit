@@ -294,6 +294,65 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
 }
 @end
 
+/* ---- the Format menu: font, underline, alignment (test/font_probe.m) ---- */
+@implementation NSTextView (OpenFormat)
+- (void)_openEdited
+{
+    OpenTV *o = TV(self);
+    [[NSNotificationCenter defaultCenter] postNotificationName:@"NSTextDidChangeNotification" object:self];
+    id wc = [[self window] respondsToSelector:NSSelectorFromString(@"windowController")] ? [[self window] performSelector:NSSelectorFromString(@"windowController")] : nil;
+    id doc = [wc respondsToSelector:@selector(document)] ? [wc performSelector:@selector(document)] : nil;
+    if ([doc respondsToSelector:@selector(updateChangeCount:)]) ((void(*)(id, SEL, NSInteger))objc_msgSend)(doc, @selector(updateChangeCount:), 0);
+    o->coloredLen = 0;
+    [self display];
+}
+/* the selection; plain text has one font for everything */
+- (NSRange)_openFormatRange { return [self isRichText] ? TV(self)->sel : NSMakeRange(0, Len(TV(self))); }
+- (void)changeFont:(id)sender
+{
+    OpenTV *o = TV(self); NSRange r = [self _openFormatRange];
+    if (!o->ts || ![sender respondsToSelector:@selector(convertFont:)]) return;
+    if (!r.length) {
+        NSMutableDictionary *t = [[self _openInsertAttributes] mutableCopy];
+        NSFont *f = t[NSFontAttributeName] ?: [NSFont systemFontOfSize:13];
+        t[NSFontAttributeName] = [sender performSelector:@selector(convertFont:) withObject:f]; o->typing = t; return;
+    }
+    for (NSUInteger i = r.location; i < NSMaxRange(r); ) {
+        NSRange run;
+        NSDictionary *a = ((id(*)(id, SEL, NSUInteger, NSRange *))objc_msgSend)(o->ts, SEL_("attributesAtIndex:effectiveRange:"), i, &run);
+        NSUInteger end = MIN(NSMaxRange(run), NSMaxRange(r));
+        NSFont *f = a[NSFontAttributeName] ?: [NSFont systemFontOfSize:13];
+        ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), NSFontAttributeName, [sender performSelector:@selector(convertFont:) withObject:f], NSMakeRange(i, end - i));
+        i = end;
+    }
+    [self _openEdited];
+}
+- (void)underline:(id)sender
+{
+    OpenTV *o = TV(self); NSRange r = [self _openFormatRange]; if (!r.length || !o->ts) return;
+    id old = ((id(*)(id, SEL, id, NSUInteger, NSRange *))objc_msgSend)(o->ts, SEL_("attribute:atIndex:effectiveRange:"), NSUnderlineStyleAttributeName, r.location, NULL);
+    if ([old integerValue]) ((void(*)(id, SEL, id, NSRange))objc_msgSend)(o->ts, SEL_("removeAttribute:range:"), NSUnderlineStyleAttributeName, r);
+    else ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), NSUnderlineStyleAttributeName, @1, r);
+    [self _openEdited];
+}
+/* alignment belongs to whole paragraphs */
+- (void)_openAlign:(NSInteger)alignment
+{
+    OpenTV *o = TV(self); if (!o->ts || !Len(o)) return;
+    NSRange r = [self isRichText] ? [Str(o) paragraphRangeForRange:o->sel] : NSMakeRange(0, Len(o));
+    if (!r.length) return;
+    id old = ((id(*)(id, SEL, id, NSUInteger, NSRange *))objc_msgSend)(o->ts, SEL_("attribute:atIndex:effectiveRange:"), @"NSParagraphStyle", r.location, NULL);
+    id style = [(old ?: ((ID0)objc_msgSend)((id)objc_getClass("NSParagraphStyle"), SEL_("defaultParagraphStyle"))) mutableCopy];
+    ((void(*)(id, SEL, NSInteger))objc_msgSend)(style, SEL_("setAlignment:"), alignment);
+    ((void(*)(id, SEL, id, id, NSRange))objc_msgSend)(o->ts, SEL_("addAttribute:value:range:"), @"NSParagraphStyle", style, r);
+    [self _openEdited];
+}
+- (void)alignLeft:(id)sender { [self _openAlign:0]; }
+- (void)alignRight:(id)sender { [self _openAlign:1]; }
+- (void)alignCenter:(id)sender { [self _openAlign:2]; }
+- (void)alignJustified:(id)sender { [self _openAlign:3]; }
+@end
+
 /* the file wrapper of a path made from its contents: -[NSFileWrapper initWithURL:options:error:] asks Launch Services about the
  * item and fails when that service does not answer */
 static id OpenWrapper(NSString *path)

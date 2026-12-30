@@ -9,7 +9,12 @@
  * The named collections, NSFontPanel UI and delegate notifications are stage2.
  */
 #import "NSFontManager.h"
+#import "NSApplication.h"
+#import "NSMenuItem.h"
 #import "NSFont.h"
+
+#import <objc/runtime.h>
+static char kFontAction, kFontTag;
 
 @implementation NSFontManager {
     BOOL _multiple;
@@ -129,7 +134,29 @@ static NSString *ComposeName(NSString *family, NSFontTraitMask traits)
     return traits;
 }
 
-- (NSFont *)convertFont:(NSFont *)fontObj { return fontObj; }
+- (NSFont *)convertFont:(NSFont *)fontObj
+{
+    switch ([objc_getAssociatedObject(self, &kFontAction) intValue]) {
+        case 2: return [self convertFont:fontObj toHaveTrait:[objc_getAssociatedObject(self, &kFontTag) unsignedIntegerValue]];
+        case 7: return [self convertFont:fontObj toNotHaveTrait:[objc_getAssociatedObject(self, &kFontTag) unsignedIntegerValue]];
+        case 3: return [self convertFont:fontObj toSize:fontObj.pointSize + 1];
+        case 4: return [self convertFont:fontObj toSize:fontObj.pointSize > 1 ? fontObj.pointSize - 1 : 1];
+    }
+    return fontObj;
+}
+
+/* the font actions (NSFontAction: 2 add trait, 3 size up, 4 size down, 7 remove trait), sent to the target as -changeFont:
+ * (test/font_probe.m) */
+- (void)_openFontAction:(int)action tag:(NSUInteger)tag
+{
+    objc_setAssociatedObject(self, &kFontAction, @(action), OBJC_ASSOCIATION_RETAIN);
+    objc_setAssociatedObject(self, &kFontTag, @(tag), OBJC_ASSOCIATION_RETAIN);
+    [[NSApplication sharedApplication] sendAction:_action to:_target from:self];
+    objc_setAssociatedObject(self, &kFontAction, nil, OBJC_ASSOCIATION_RETAIN);
+}
+- (void)addFontTrait:(id)sender { [self _openFontAction:2 tag:(NSUInteger)[sender tag]]; }
+- (void)removeFontTrait:(id)sender { [self _openFontAction:7 tag:(NSUInteger)[sender tag]]; }
+- (void)modifyFont:(id)sender { [self _openFontAction:(int)[sender tag] tag:0]; }
 
 - (NSFont *)convertFont:(NSFont *)fontObj toSize:(CGFloat)size
 {
@@ -161,6 +188,7 @@ static NSString *ComposeName(NSString *family, NSFontTraitMask traits)
     NSFontTraitMask t = [self traitsOfFont:fontObj] | trait;
     NSString *name = ComposeName(FamilyBase(fontObj.fontName), t);
     NSFont *f = [NSFont fontWithName:name size:fontObj.pointSize];
+    if (!f) f = [NSFont fontWithName:[name stringByReplacingOccurrencesOfString:@"Italic" withString:@"Oblique"] size:fontObj.pointSize];
     return f ?: fontObj;  /* unchanged if the trait variant does not exist */
 }
 
@@ -169,6 +197,7 @@ static NSString *ComposeName(NSString *family, NSFontTraitMask traits)
     NSFontTraitMask t = [self traitsOfFont:fontObj] & ~trait;
     NSString *name = ComposeName(FamilyBase(fontObj.fontName), t);
     NSFont *f = [NSFont fontWithName:name size:fontObj.pointSize];
+    if (!f) f = [NSFont fontWithName:[name stringByReplacingOccurrencesOfString:@"Italic" withString:@"Oblique"] size:fontObj.pointSize];
     if (!f) f = [NSFont fontWithName:FamilyBase(fontObj.fontName) size:fontObj.pointSize];
     return f ?: fontObj;
 }
