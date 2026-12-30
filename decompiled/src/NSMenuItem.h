@@ -31,6 +31,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (copy) NSString *keyEquivalent;
 @property (nullable, strong) NSMenu *submenu;
 @property (readonly) BOOL isSeparatorItem;
+@property (nullable, strong) id representedObject;
 
 @end
 

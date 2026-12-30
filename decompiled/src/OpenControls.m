@@ -8,6 +8,7 @@
 #import "NSView.h"
 #import <objc/runtime.h>
 #import "NSSlider.h"
+#import "NSTextField.h"
 #import "NSPopUpButton.h"
 #import "NSTableView.h"
 #import "NSTableColumn.h"
@@ -100,6 +101,16 @@ static char kSV, kSMin, kSMax;
 }
 @end
 
+/* ---- delegates that nibs connect (weak in AppKit: the delegate is not retained) ---- */
+@implementation NSTextField (OpenDelegate)
+- (id)delegate { return [objc_getAssociatedObject(self, @selector(delegate)) nonretainedObjectValue]; }
+- (void)setDelegate:(id)d { objc_setAssociatedObject(self, @selector(delegate), [NSValue valueWithNonretainedObject:d], OBJC_ASSOCIATION_RETAIN); }
+@end
+@implementation NSTabView (OpenDelegate)
+- (id)delegate { return [objc_getAssociatedObject(self, @selector(delegate)) nonretainedObjectValue]; }
+- (void)setDelegate:(id)d { objc_setAssociatedObject(self, @selector(delegate), [NSValue valueWithNonretainedObject:d], OBJC_ASSOCIATION_RETAIN); }
+@end
+
 /* ---- pop-up button: the items are the menu of its cell; a click opens them ---- */
 @implementation NSPopUpButton (OpenControls)
 - (instancetype)initWithFrame:(CGRect)f pullsDown:(BOOL)pd { self = [self initWithFrame:f]; [self setPullsDown:pd]; return self; }
@@ -134,7 +145,7 @@ static char kSV, kSMin, kSMax;
             CGRect f = CGRectMake(c * (cs.width + is.width), r * (cs.height + is.height), cs.width, cs.height);
             OpenDrawCheck(cg, CGRectMake(f.origin.x + 1, f.origin.y + (f.size.height - 16) / 2, 16, 16), [cell _openButtonType] == NSButtonTypeRadio, cell == [self selectedCell]);
             NSString *t = [cell title];
-            NSDictionary *at = @{ NSFontAttributeName: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:[self isEnabled] ? 0.85 : 0.35] };
+            NSDictionary *at = @{ NSFontAttributeName: [cell font] ?: [NSFont systemFontOfSize:13], NSForegroundColorAttributeName: [NSColor colorWithCalibratedWhite:1 alpha:[self isEnabled] ? 0.85 : 0.35] };
             CGSize ts = [t sizeWithAttributes:at];
             [t drawAtPoint:CGPointMake(f.origin.x + 24, f.origin.y + (f.size.height - ts.height) / 2) withAttributes:at];
         }

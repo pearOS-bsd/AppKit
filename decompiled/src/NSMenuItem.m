@@ -113,6 +113,8 @@ static const char kSectionHeader, kIdentifier;
 @implementation NSMenuItem (OpenProperties)
 - (BOOL)isSectionHeader { return [objc_getAssociatedObject(self, &kSectionHeader) boolValue]; }
 - (void)setSectionHeader:(BOOL)v { objc_setAssociatedObject(self, &kSectionHeader, @(v), OBJC_ASSOCIATION_RETAIN); }
+- (id)representedObject { return objc_getAssociatedObject(self, @selector(representedObject)); }
+- (void)setRepresentedObject:(id)o { objc_setAssociatedObject(self, @selector(representedObject), o, OBJC_ASSOCIATION_RETAIN); }
 - (NSString *)identifier { return objc_getAssociatedObject(self, &kIdentifier); }
 - (void)setIdentifier:(NSString *)v { objc_setAssociatedObject(self, &kIdentifier, v, OBJC_ASSOCIATION_COPY); }
 @end

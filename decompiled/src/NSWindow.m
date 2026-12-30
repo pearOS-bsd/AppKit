@@ -174,3 +174,14 @@ enum : uint64_t { NSWindowWFlagVisible = 1u << 2, NSWindowWFlagViewsNeedDisplay 
 }
 
 @end
+
+/* what an application tells a window about itself; kept, state restoration is not implemented */
+#import <objc/runtime.h>
+@implementation NSWindow (OpenWindowProperties)
+- (NSString *)identifier { return objc_getAssociatedObject(self, @selector(identifier)); }
+- (void)setIdentifier:(NSString *)v { objc_setAssociatedObject(self, @selector(identifier), v, OBJC_ASSOCIATION_COPY); }
+- (Class)restorationClass { return objc_getAssociatedObject(self, @selector(restorationClass)); }
+- (void)setRestorationClass:(Class)v { objc_setAssociatedObject(self, @selector(restorationClass), v, OBJC_ASSOCIATION_ASSIGN); }
+- (BOOL)isExcludedFromWindowsMenu { return [objc_getAssociatedObject(self, @selector(isExcludedFromWindowsMenu)) boolValue]; }
+- (void)setExcludedFromWindowsMenu:(BOOL)v { objc_setAssociatedObject(self, @selector(isExcludedFromWindowsMenu), @(v), OBJC_ASSOCIATION_RETAIN); }
+@end
