@@ -45,6 +45,10 @@ void OpenSendAction(SEL a, id target, id from)
     Class dcc = NSClassFromString(@"NSDocumentController"); if (dcc) TrySend([dcc performSelector:@selector(sharedDocumentController)], a, from);
 }
 
+@implementation NSApplication (OpenKeyWindow)
+- (NSWindow *)keyWindow { return OpenKeyWindow(); }
+@end
+
 /* ---- a list of menu items ---- */
 @interface OpenMenuList : NSView { @public NSArray *items; NSInteger hot; CGFloat W; } @end
 @implementation OpenMenuList

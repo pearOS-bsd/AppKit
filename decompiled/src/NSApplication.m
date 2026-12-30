@@ -60,9 +60,8 @@ static NSApplication *sSharedApplication = nil;   /* strong owner of the singlet
 /* -[NSApplication targetForAction:to:from:]
  * With an explicit target, return it when it (or its supplemental target chain)
  * handles the action. With a nil target, AppKit walks the key window's responder
- * chain, then the main window's, then the app and its delegate; that full walk
- * needs key/main-window tracking, so here we resolve the app + delegate tail.
- * TODO(stage2): the key/main window responder walk. */
+ * chain, then the main window's, then the app and its delegate.
+ * TODO(stage2): the main window's chain. */
 - (id)targetForAction:(SEL)action to:(id)target from:(id)sender
 {
     if (action == NULL)
@@ -76,6 +75,20 @@ static NSApplication *sSharedApplication = nil;   /* strong owner of the singlet
                 return supp;
         }
         return nil;
+    }
+    /* the key window's responder chain, the window, its delegate, controller and document (-keyWindow exists with a window server) */
+    id kw = [self respondsToSelector:@selector(keyWindow)] ? [self performSelector:@selector(keyWindow)] : nil;
+    if (kw) {
+        id r = [kw performSelector:@selector(firstResponder)];
+        for (int i = 0; r && i < 30; i++, r = [r respondsToSelector:@selector(nextResponder)] ? [r performSelector:@selector(nextResponder)] : nil)
+            if ([r respondsToSelector:action]) return r;
+        if ([kw respondsToSelector:action]) return kw;
+        id d = [kw respondsToSelector:@selector(delegate)] ? [kw performSelector:@selector(delegate)] : nil;
+        if ([d respondsToSelector:action]) return d;
+        id wc = [kw respondsToSelector:@selector(windowController)] ? [kw performSelector:@selector(windowController)] : nil;
+        if ([wc respondsToSelector:action]) return wc;
+        id doc = [wc respondsToSelector:@selector(document)] ? [wc performSelector:@selector(document)] : nil;
+        if ([doc respondsToSelector:action]) return doc;
     }
     if ([self respondsToSelector:action])
         return self;
