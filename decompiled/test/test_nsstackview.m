@@ -1,13 +1,24 @@
 /* test_nsstackview.m — NSStackView: orientation, spacing, arranged subviews. */
 #import "../src/NSStackView.h"
+#import <objc/runtime.h>
 
 static int gFails = 0, gChecks = 0;
 #define CHECK(cond, msg) do { gChecks++; if (!(cond)) { gFails++; \
     fprintf(stderr, "FAIL: %s  (%s:%d)\n", (msg), __FILE__, __LINE__); } } while (0)
 
+/* NSViewConstraints.m (and its layout engine) is not linked here: the one method the stack view takes from it */
+@implementation NSView (StackViewTest)
+- (void)setTranslatesAutoresizingMaskIntoConstraints:(BOOL)flag { (void)flag; }
+@end
+
+static id NoConstraint(id self, SEL cmd, id a, long x, long r, id b, long y, double m, double c) { return nil; }
+
 int main(void)
 {
     @autoreleasepool {
+        /* the system's NSLayoutConstraint takes only its own views: this test is about membership, not layout */
+        class_replaceMethod(object_getClass(objc_getClass("NSLayoutConstraint")),
+            sel_registerName("constraintWithItem:attribute:relatedBy:toItem:attribute:multiplier:constant:"), (IMP)NoConstraint, "@@:@qq@qdd");
         NSStackView *sv = [[NSStackView alloc] initWithFrame:CGRectMake(0, 0, 300, 50)];
         CHECK(sv.orientation == NSUserInterfaceLayoutOrientationHorizontal, "default horizontal");
         sv.orientation = NSUserInterfaceLayoutOrientationVertical;

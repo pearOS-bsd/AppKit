@@ -182,6 +182,7 @@ enum { Left = 1, Right = 2, Top = 3, Bottom = 4, Leading = 5, Trailing = 6, Widt
 - (void)_openPin:(id)a :(NSInteger)x :(NSInteger)relation :(id)b :(NSInteger)y :(double)constant :(float)priority
 {
     id c = [objc_getClass("NSLayoutConstraint") constraintWithItem:a attribute:x relatedBy:relation toItem:b attribute:y multiplier:1 constant:constant];
+    if (!c) return;
     if (priority < 1000) [c setPriority:priority];
     [self addConstraint:c]; [_installed addObject:c];
 }
