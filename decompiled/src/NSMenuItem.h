@@ -10,6 +10,7 @@
 #import <Foundation/Foundation.h>
 #import "NSCell.h"   /* NSControlStateValue */
 
+@class NSImage;
 @class NSMenu;
 
 NS_ASSUME_NONNULL_BEGIN
@@ -34,6 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nullable, strong) NSMenu *submenu;
 @property (readonly) BOOL isSeparatorItem;
 @property (nullable, strong) id representedObject;
+@property (nullable, strong) NSImage *image;
 
 @end
 

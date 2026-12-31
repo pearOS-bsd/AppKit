@@ -10,6 +10,7 @@
  * state tri-state exactly; the enable flag bits and separator bit are modelled.
  */
 #import "NSMenuItem.h"
+#import <objc/runtime.h>
 
 enum : uint64_t {
     NSMenuItemStateShift = 21,
@@ -95,6 +96,8 @@ enum : uint64_t {
 - (BOOL)isEnabled { return _enabled; }
 - (void)setEnabled:(BOOL)enabled { _enabled = enabled; }
 
+- (NSImage *)image { return objc_getAssociatedObject(self, @selector(image)); }
+- (void)setImage:(NSImage *)image { objc_setAssociatedObject(self, @selector(image), image, OBJC_ASSOCIATION_RETAIN); }
 - (NSString *)keyEquivalent { return _keyEquivalent; }
 - (NSUInteger)keyEquivalentModifierMask { return _keyEquivalentModifierMask; }
 - (void)setKeyEquivalentModifierMask:(NSUInteger)mask { _keyEquivalentModifierMask = mask; }
@@ -112,7 +115,6 @@ enum : uint64_t {
 @end
 
 /* properties that only keep their value here: a section header is not drawn differently yet */
-#import <objc/runtime.h>
 static const char kSectionHeader, kIdentifier;
 @implementation NSMenuItem (OpenProperties)
 - (BOOL)isSectionHeader { return [objc_getAssociatedObject(self, &kSectionHeader) boolValue]; }

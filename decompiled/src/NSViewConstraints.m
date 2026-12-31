@@ -26,6 +26,7 @@ typedef struct { CGFloat top, left, bottom, right; } OpenEdgeInsets;
 - (void)setContentSize:(CGSize)size;
 @end
 @interface NSView (OpenConstraintItem)
+- (void)_openArrange;
 - (OpenEdgeInsets)alignmentRectInsets;
 - (CGFloat)firstBaselineOffsetFromTop;
 - (CGFloat)lastBaselineOffsetFromBottom;
@@ -200,6 +201,8 @@ void OpenLayoutTree(NSView *view)
         Discard(engine, views, added);
         if (!moved) break;
     }
+    NSMutableArray *all = [NSMutableArray new]; Collect(root, all);		/* views that place their subviews themselves (NSStackView) */
+    for (NSView *v in all) if ([v respondsToSelector:@selector(_openArrange)]) [(id)v _openArrange];
     busy--;
 }
 
