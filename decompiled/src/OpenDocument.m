@@ -65,7 +65,19 @@ static char kNibName, kNibOwner, kLoaded;
 /* URL, then file wrapper, then data, as Apple's NSDocument: a subclass may override any of the three (test/fixes_probe.m) */
 - (BOOL)readFromURL:(NSURL *)u ofType:(NSString *)t error:(NSError **)e
 {
-    NSFileWrapper *w = [[NSFileWrapper alloc] initWithURL:u options:0 error:e]; if (!w) return NO;
+    /* A plain file that only the data method wants is read as data: the system's NSFileWrapper cannot open a URL where
+     * LaunchServices does not answer (error -10813 seen on pearOS). */
+    BOOL wraps = [self methodForSelector:@selector(readFromFileWrapper:ofType:error:)]
+              != [NSDocument instanceMethodForSelector:@selector(readFromFileWrapper:ofType:error:)];
+    BOOL directory = NO;
+    [[NSFileManager defaultManager] fileExistsAtPath:[u path] isDirectory:&directory];
+    if (!wraps && !directory) {
+        NSData *d = [NSData dataWithContentsOfURL:u options:0 error:e];
+        return d ? [self readFromData:d ofType:t error:e] : NO;
+    }
+    NSFileWrapper *w = [[NSFileWrapper alloc] initWithURL:u options:0 error:e];
+    if (!w) w = [[NSFileWrapper alloc] initWithPath:[u path]];
+    if (!w) return NO;
     return [self readFromFileWrapper:w ofType:t error:e];
 }
 - (BOOL)readFromFileWrapper:(NSFileWrapper *)w ofType:(NSString *)t error:(NSError **)e

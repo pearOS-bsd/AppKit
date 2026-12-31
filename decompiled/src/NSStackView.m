@@ -242,8 +242,8 @@ enum { Left = 1, Right = 2, Top = 3, Bottom = 4, Leading = 5, Trailing = 6, Widt
     /* place v so that it starts `at` points from the leading (or top) edge */
     void (^place)(NSView *, double) = ^(NSView *v, double at) {
         CGRect f = v.frame;
-        if (h) f.origin.x = at;
-        else f.origin.y = [self isFlipped] ? at : length - at - f.size.height;
+        if (h) f.origin.x = floor(at + 0.5);		/* whole points, as at scale 1: the origin rounds, not the offset from the top */
+        else f.origin.y = floor(([self isFlipped] ? at : length - at - f.size.height) + 0.5);
         v.frame = f;
     };
     if (_distribution == NSStackViewDistributionGravityAreas) {

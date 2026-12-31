@@ -2,7 +2,7 @@
 /* NSMenuItemCell.m — from pears (upstream/pears/AppKit/src/NSMenuItemCell.m, MIT).
  * Modified for pearOS, after test/stack_probe.m against Apple's AppKit: needsDisplay starts off, the tag is the item's
  * tag, state image width 18, the key equivalent is not copied into the cell, cell width = title + 41 (+ image + 6),
- * 22 high, a separator is 8 x 12.  pears' subtitle and on/off state images are left out (our NSMenuItem has neither).
+ * 21 high (at scale 1), a separator is 8 x 12.  pears' subtitle and on/off state images are left out (our NSMenuItem has neither).
  * Not measured: the width of a key equivalent (Apple answers 0 for a cell outside a menu), drawing. */
 #import "NSMenuItemCell.h"
 #import "NSMenuItem.h"
@@ -57,7 +57,7 @@ extern NSString *const NSForegroundColorAttributeName;
 {
     if ([_item isSeparatorItem]) return CGSizeMake(8, 12);
     CGFloat w = [self titleWidth] + 41, i = [self imageWidth];
-    return CGSizeMake(i > 0 ? w + i + 6 : w, 22);
+    return CGSizeMake(i > 0 ? w + i + 6 : w, 21);
 }
 - (void)drawWithFrame:(CGRect)frame inView:(id)view
 {
