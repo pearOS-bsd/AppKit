@@ -39,6 +39,15 @@
     return item;
 }
 
+/* behaviour sidebar, can collapse (test/fixes_probe.m) */
++ (instancetype)sidebarWithViewController:(NSViewController *)viewController
+{
+    NSSplitViewItem *item = [self splitViewItemWithViewController:viewController];
+    item->_behavior = NSSplitViewItemBehaviorSidebar;
+    [item setCanCollapse:YES];
+    return item;
+}
+
 - (NSViewController *)viewController { return _viewController; }
 - (void)setViewController:(NSViewController *)v { _viewController = v; }
 - (BOOL)isCollapsed { return _collapsed; }

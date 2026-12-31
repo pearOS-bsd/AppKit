@@ -222,6 +222,37 @@ static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSupe
     [self _openMarkDirty:[view frame]];
 }
 
+- (void)willRemoveSubview:(NSView *)subview { }
+
+/* subviews are kept back to front: NSWindowBelow (-1) is before the other view, NSWindowAbove (1) after it; with no other
+ * view, below all or above all (test/fixes_probe.m) */
+- (void)addSubview:(NSView *)view positioned:(NSInteger)place relativeTo:(NSView *)other
+{
+    if (!view || view == self || view == other)
+        return;
+    [self addSubview:view];
+    [_subviews removeObjectIdenticalTo:view];
+    NSUInteger i = other ? [_subviews indexOfObjectIdenticalTo:other] : NSNotFound;
+    if (i == NSNotFound)
+        i = place < 0 ? 0 : [_subviews count];
+    else if (place > 0)
+        i++;
+    [_subviews insertObject:view atIndex:i];
+}
+
+- (NSString *)accessibilityLabel { return objc_getAssociatedObject(self, @selector(accessibilityLabel)); }
+- (void)setAccessibilityLabel:(NSString *)label { objc_setAssociatedObject(self, @selector(accessibilityLabel), label, OBJC_ASSOCIATION_COPY); }
+
+/* the types are kept; drag events to registered views are not delivered here */
+- (void)registerForDraggedTypes:(NSArray *)types
+{
+    NSMutableOrderedSet *set = [NSMutableOrderedSet orderedSetWithArray:[self registeredDraggedTypes]];
+    [set addObjectsFromArray:types];
+    objc_setAssociatedObject(self, @selector(registeredDraggedTypes), [set array], OBJC_ASSOCIATION_COPY);
+}
+- (void)unregisterDraggedTypes { objc_setAssociatedObject(self, @selector(registeredDraggedTypes), nil, OBJC_ASSOCIATION_COPY); }
+- (NSArray *)registeredDraggedTypes { return objc_getAssociatedObject(self, @selector(registeredDraggedTypes)) ?: @[]; }
+
 /* -[NSView removeFromSuperview]  — evidence: 0x184f364d8
  * Observable core: drop from superview's _subviews, clear _superview and the
  * window chain. TODO(stage2): window unregister (@0x188051890), cursor-rect
@@ -231,6 +262,7 @@ static void Resize(CGFloat *pos, CGFloat *len, CGFloat oldSuper, CGFloat newSupe
     NSView *sv = _superview;
     if (!sv)
         return;
+    [sv willRemoveSubview:self];
     [sv->_subviews removeObjectIdenticalTo:self];
     _superview = nil;
     [self _setWindow:nil];

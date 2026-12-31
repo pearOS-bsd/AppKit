@@ -315,8 +315,18 @@ static NSDictionary *AttrsFor(NSView *v) { return @{ NSFontAttributeName: [NSFon
     OpenTV *o = TV(self);
     if (getenv("OPEN_DEBUG")) fprintf(stderr, "open: textview keyDown %s ts=%p tlm=%p lm=%p len=%lu\n", [[e characters] UTF8String], (__bridge void *)o->ts, (__bridge void *)o->tlm, (__bridge void *)o->lm, (unsigned long)(o->ts ? Len(o) : 0)); NSString *c = [e characters]; unsigned short kc = [e keyCode]; NSUInteger len = Len(o);
     if (kc == 123 || kc == 124) {		/* left / right */
-        NSUInteger p = o->sel.length ? (kc == 123 ? o->sel.location : o->sel.location + o->sel.length) : (kc == 123 ? (o->sel.location ? o->sel.location - 1 : 0) : MIN(o->sel.location + 1, len));
-        o->sel = NSMakeRange(p, 0); o->anchor = p; [self display]; return;
+        /* by composed characters; with shift the end away from the anchor moves; without, a selection collapses to its side */
+        BOOL extend = ([e modifierFlags] & NSEventModifierFlagShift) != 0;
+        NSUInteger start = MIN(o->sel.location, len), end = MIN(NSMaxRange(o->sel), len);
+        if (!o->sel.length || (o->anchor != start && o->anchor != end)) o->anchor = start;
+        NSUInteger p = extend ? (o->anchor == start ? end : start) : (kc == 123 ? start : end);
+        if (!o->sel.length || extend) {
+            if (kc == 123 && p) p = [Str(o) rangeOfComposedCharacterSequenceAtIndex:p - 1].location;
+            else if (kc == 124 && p < len) p = NSMaxRange([Str(o) rangeOfComposedCharacterSequenceAtIndex:p]);
+        }
+        if (extend) o->sel = NSMakeRange(MIN(o->anchor, p), MAX(o->anchor, p) - MIN(o->anchor, p));
+        else { o->sel = NSMakeRange(p, 0); o->anchor = p; }
+        [self display]; return;
     }
     if (kc == 125 || kc == 126) {		/* down / up: the point one line away */
         CGRect cr = [self _openCaretRect]; CGFloat lh = cr.size.height > 0 ? cr.size.height : 15;

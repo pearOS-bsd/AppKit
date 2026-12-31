@@ -22,6 +22,12 @@ enum : uint64_t { NSWindowWFlagVisible = 1u << 2, NSWindowWFlagViewsNeedDisplay 
     CGRect _frame;
 }
 
+/* one display: the content rect is already in its coordinates */
+- (instancetype)initWithContentRect:(CGRect)contentRect styleMask:(NSWindowStyleMask)style backing:(NSBackingStoreType)backingStoreType defer:(BOOL)flag screen:(id)screen
+{
+    return [self initWithContentRect:contentRect styleMask:style backing:backingStoreType defer:flag];
+}
+
 /* -[NSWindow initWithContentRect:styleMask:backing:defer:] */
 - (instancetype)initWithContentRect:(CGRect)contentRect
                           styleMask:(NSWindowStyleMask)style

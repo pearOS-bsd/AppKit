@@ -10,6 +10,8 @@
 }
 
 - (NSView *)documentView { return _docView; }
+/* a clip view is flipped when its document view is (test/fixes_probe.m) */
+- (BOOL)isFlipped { return [_docView isFlipped]; }
 
 - (void)setDocumentView:(NSView *)documentView
 {

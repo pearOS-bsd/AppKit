@@ -10,6 +10,8 @@
 @implementation NSMenu {
     NSString *_title;                      /* 0x10 */
     NSMutableArray<NSMenuItem *> *_items;   /* 0x18 */
+    BOOL _noAutoenable;
+    __weak id _delegate;
 }
 
 /* -[NSMenu initWithTitle:]  — evidence: 0x184ef3f8c */
@@ -24,6 +26,12 @@
 }
 
 - (instancetype)init { return [self initWithTitle:@""]; }
+
+- (BOOL)autoenablesItems { return !_noAutoenable; }
+- (void)setAutoenablesItems:(BOOL)flag { _noAutoenable = !flag; }
+- (id)delegate { return _delegate; }
+- (void)setDelegate:(id)delegate { _delegate = delegate; }
+- (void)removeAllItems { while ([_items count]) [self removeItemAtIndex:[_items count] - 1]; }
 
 /* -[NSMenu title] 0x184ef2dc4 / setTitle: 0x18510fdf0 (early-out on isEqual). */
 - (NSString *)title { return _title; }

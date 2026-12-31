@@ -19,6 +19,15 @@ enum : uint32_t { NSScrollViewBorderShift = 25, NSScrollViewBorderMask = 0x3u <<
     BOOL _hasVerticalRuler, _hasHorizontalRuler;
     NSInteger _scrollerStyle;
     CGFloat _topInset;
+    BOOL _noBackground;
+}
+
+/* kept and passed to the clip view (test/fixes_probe.m) */
+- (BOOL)drawsBackground { return !_noBackground; }
+- (void)setDrawsBackground:(BOOL)flag
+{
+    _noBackground = !flag;
+    if ([_contentView respondsToSelector:@selector(setDrawsBackground:)]) [(id)_contentView setDrawsBackground:flag];
 }
 
 - (instancetype)initWithFrame:(CGRect)frameRect

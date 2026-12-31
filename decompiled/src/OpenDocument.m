@@ -62,9 +62,15 @@ static char kNibName, kNibOwner, kLoaded;
     [self setValue:u forKey:@"fileURL"]; [self setValue:t forKey:@"fileType"];
     return self;
 }
+/* URL, then file wrapper, then data, as Apple's NSDocument: a subclass may override any of the three (test/fixes_probe.m) */
 - (BOOL)readFromURL:(NSURL *)u ofType:(NSString *)t error:(NSError **)e
 {
-    NSData *d = [NSData dataWithContentsOfURL:u]; if (!d) return NO;
+    NSFileWrapper *w = [[NSFileWrapper alloc] initWithURL:u options:0 error:e]; if (!w) return NO;
+    return [self readFromFileWrapper:w ofType:t error:e];
+}
+- (BOOL)readFromFileWrapper:(NSFileWrapper *)w ofType:(NSString *)t error:(NSError **)e
+{
+    NSData *d = [w isRegularFile] ? [w regularFileContents] : nil; if (!d) return NO;
     return [self readFromData:d ofType:t error:e];
 }
 - (BOOL)readFromData:(NSData *)d ofType:(NSString *)t error:(NSError **)e { return NO; }
