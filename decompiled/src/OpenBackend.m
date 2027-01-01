@@ -385,6 +385,7 @@ static CTLineRef OpenLine(NSString *s, NSDictionary *attrs, CGFloat *ascent, CGF
     return line;
 }
 
+#ifndef OPEN_OWN_UIFOUNDATION   /* our UIFoundation draws and measures strings and has the writing direction */
 @implementation NSString (OpenDrawing)
 - (void)drawAtPoint:(CGPoint)point withAttributes:(NSDictionary *)attrs
 {
@@ -428,6 +429,8 @@ static CTLineRef OpenLine(NSString *s, NSDictionary *attrs, CGFloat *ascent, CGF
     return rtl ? 1 : 0;					/* NSWritingDirectionRightToLeft / LeftToRight */
 }
 @end
+
+#endif
 
 /* ---- push button: rounded rectangle, radius 5, 24 pt high centred in the frame, white 8 % over the window (21 % pressed), the accent for the default button (docs/UI-MAC.md) ---- */
 #import "NSButton.h"
