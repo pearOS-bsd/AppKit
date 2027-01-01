@@ -50,11 +50,12 @@ static NSColor *C(int r, int g, int b, double a) { return [NSColor colorWithCali
 + (NSColor *)systemIndigoColor { return C(94, 92, 230, 1); }
 + (NSColor *)systemBrownColor { return C(172, 142, 104, 1); }
 + (NSColor *)systemGrayColor { return C(152, 152, 157, 1); }
-+ (NSColor *)lightGrayColor { return C(170, 170, 170, 1); }
-+ (NSColor *)darkGrayColor { return C(85, 85, 85, 1); }
-+ (NSColor *)orangeColor { return C(255, 128, 0, 1); }
-+ (NSColor *)purpleColor { return C(128, 0, 128, 1); }
-+ (NSColor *)brownColor { return C(153, 102, 51, 1); }
+/* the fixed colours, with the colour spaces and values of macOS 26.7.2 */
++ (NSColor *)lightGrayColor { return [NSColor colorWithCalibratedWhite:2.0 / 3 alpha:1]; }
++ (NSColor *)darkGrayColor { return [NSColor colorWithCalibratedWhite:1.0 / 3 alpha:1]; }
++ (NSColor *)orangeColor { return [NSColor colorWithSRGBRed:1 green:0.5 blue:0 alpha:1]; }
++ (NSColor *)purpleColor { return [NSColor colorWithSRGBRed:0.5 green:0 blue:0.5 alpha:1]; }
++ (NSColor *)brownColor { return [NSColor colorWithSRGBRed:0.6 green:0.4 blue:0.2 alpha:1]; }
 @end
 
 /* ---- colours of the asset catalogue of the program (+colorNamed:): layout 1009 renditions, "RLOC" 1 colourspace count + doubles (r g b a, or gray a) ---- */

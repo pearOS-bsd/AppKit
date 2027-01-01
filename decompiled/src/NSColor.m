@@ -106,7 +106,7 @@ static void NSColorRGBToHSB(CGFloat r, CGFloat g, CGFloat b, CGFloat *h, CGFloat
 + (NSColor *)yellowColor  { return [self colorWithSRGBRed:1 green:1 blue:0 alpha:1]; }
 + (NSColor *)cyanColor    { return [self colorWithSRGBRed:0 green:1 blue:1 alpha:1]; }
 + (NSColor *)magentaColor { return [self colorWithSRGBRed:1 green:0 blue:1 alpha:1]; }
-+ (NSColor *)clearColor   { return [self colorWithSRGBRed:0 green:0 blue:0 alpha:0]; }
++ (NSColor *)clearColor   { return [self colorWithWhite:0.0 alpha:0.0]; }
 
 - (NSColorType)type { return NSColorTypeComponentBased; }
 - (NSColorSpace *)colorSpace { return _space; }
