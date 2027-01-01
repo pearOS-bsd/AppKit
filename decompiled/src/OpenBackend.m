@@ -320,7 +320,15 @@ void OpenRunLoop(void)
 - (void)set { [self setFill]; [self setStroke]; }
 - (NSColor *)colorUsingColorSpace:(id)cs { return self; }
 - (NSColor *)colorUsingType:(NSInteger)t { return self; }
-- (CGColorRef)CGColor { CGFloat c[4]; [self _openRGBA:c]; CGColorSpaceRef sp = CGColorSpaceCreateDeviceRGB(); CGColorRef r = CGColorCreate(sp, c); CGColorSpaceRelease(sp); return (CGColorRef)CFAutorelease(r); }
+/* in the colour's own space, as on macOS (redColor is sRGB: RTF writes \cssrgb for it); a colour without components of a space becomes device RGB */
+- (CGColorRef)CGColor
+{
+    @try {
+        CGColorSpaceRef own = [[self colorSpace] CGColorSpace]; NSInteger n = [self numberOfComponents];
+        if (own && n > 0 && n <= 5 && (size_t)n == CGColorSpaceGetNumberOfComponents(own) + 1) { CGFloat v[5]; [self getComponents:v]; return (CGColorRef)CFAutorelease(CGColorCreate(own, v)); }
+    } @catch (NSException *e) { }
+    CGFloat c[4]; [self _openRGBA:c]; CGColorSpaceRef sp = CGColorSpaceCreateDeviceRGB(); CGColorRef r = CGColorCreate(sp, c); CGColorSpaceRelease(sp); return (CGColorRef)CFAutorelease(r);
+}
 - (NSString *)_copyFormattingDescription:(id)x { return [self description]; }
 @end
 
